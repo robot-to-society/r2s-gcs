@@ -250,6 +250,7 @@ export function Shell({ me, lang }: Props) {
               basemap={basemap ?? undefined}
               basemaps={settings.basemaps}
               onPickBasemap={saveBasemapChoice}
+              buildingsTileset={settings.buildings_tileset}
               terrainTiles={settings.terrain_tiles}
               terrainEncoding={settings.terrain_encoding === 'mapbox' ? 'mapbox' : 'terrarium'}
               opsSelected={selected}
@@ -274,6 +275,7 @@ export function Shell({ me, lang }: Props) {
               style={basemap ? basemapStyle(basemap) : rasterStyle(settings.map_tile_url, settings.map_attribution)}
               basemap={basemap ?? undefined}
               mode={mapMode}
+              buildingsTileset={settings.buildings_tileset}
               terrainTiles={settings.terrain_tiles}
               terrainEncoding={settings.terrain_encoding === 'mapbox' ? 'mapbox' : 'terrarium'}
               target={mapUi.target}

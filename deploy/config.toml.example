@@ -36,6 +36,11 @@ role = "standalone"
 # "mapbox" for the built-in PLATEAU URL, otherwise "terrarium" (existing custom sources).
 # terrain_encoding = "mapbox"
 
+# PLATEAU LOD1 buildings for the 3D map (default, latest data per city).
+# Override with a custom 3D Tiles tileset URL; "" disables buildings only.
+# PLATEAU data: PDL1.0 (CC BY 4.0 compatible); attribution is displayed on the map.
+# buildings_tileset = "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json"
+
 # Plugins (map overlays, links): <plugins_dir>/<id>/plugin.toml, read at start (see PLUGINS.md)
 # plugins_dir = "/var/lib/rgcs/plugins"   # default: <data_dir>/plugins
 

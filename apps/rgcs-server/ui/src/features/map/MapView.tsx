@@ -12,6 +12,7 @@ import { addPredictedLayer, setPredicted } from './predictedLayer'
 import { cmdKeyOf } from '../mission/cmds'
 import { follow3dCamera, followTarget, needsRecenter, type Padding } from './follow'
 import { useBasemapSwap } from './basemaps'
+import { useBuildings3d } from './buildings3d'
 import { useOverlays } from '../overlays/useOverlays'
 import { KEEP_ELEVATION, MAX_PITCH, type MapMode } from './mapMode'
 import { useVehicleAir } from './vehicleAir'
@@ -53,6 +54,8 @@ interface Props {
   readonly basemap?: Basemap
   /** 2D / 3D; 3D needs `terrainTiles`. */
   readonly mode?: MapMode
+  /** 3D Tiles buildings; `null` / absent disables buildings. */
+  readonly buildingsTileset?: string | null
   /** DEM tile template (`/api/settings/app`), `null` → 2D only. */
   readonly terrainTiles?: string | null
   readonly terrainEncoding?: DemEncoding
@@ -98,7 +101,7 @@ const SEL: ExpressionSpecification = ['==', ['get', 'sel'], 1]
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 
 /** MapLibre canvas behind the floating panels. Pure helpers do the data work. */
-export function MapView({ vehicles, tracks, follow, selected, padding, style, target, onDragStart, onClick, interactive = true, mission: written = null, missionCurrent = null, homes = NO_HOMES, cameras = NO_CAMERAS, groundProjection = false, basemap, mode = '2d', terrainTiles = null, terrainEncoding = 'terrarium', onContext, focus = null, predicted = null, onWaypoint, onViewMove, arrival = 0, roi = NO_ROI, showAll = 0, homeTitle = defaultHomeTitle }: Props) {
+export function MapView({ vehicles, tracks, follow, selected, padding, style, target, onDragStart, onClick, interactive = true, mission: written = null, missionCurrent = null, homes = NO_HOMES, cameras = NO_CAMERAS, groundProjection = false, basemap, mode = '2d', buildingsTileset = null, terrainTiles = null, terrainEncoding = 'terrarium', onContext, focus = null, predicted = null, onWaypoint, onViewMove, arrival = 0, roi = NO_ROI, showAll = 0, homeTitle = defaultHomeTitle }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MlMap | null>(null)
   const loaded = useRef(false)
@@ -294,6 +297,7 @@ export function MapView({ vehicles, tracks, follow, selected, padding, style, ta
 
   useBasemapSwap(map, loaded, basemap)
   useOverlays(map, loaded, interactive ? 'ops' : null)
+  useBuildings3d({ map, loaded, mode, buildingsTileset, terrainTiles })
   // Mission overlay: route line + small numbered badges, the current one highlighted.
   useEffect(() => {
     const m = map.current

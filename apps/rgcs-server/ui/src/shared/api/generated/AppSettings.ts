@@ -9,6 +9,10 @@ export type AppSettings = { lang: string, map_tile_url: string, map_attribution:
  */
 terrain_tiles: string | null, 
 /**
+ * 3D Tiles buildings; `null` when buildings are off.
+ */
+buildings_tileset: string | null, 
+/**
  * Resolved DEM encoding: `mapbox` or `terrarium`, even when 3D is off.
  */
 terrain_encoding: string, mavlink: MavlinkSettings, };

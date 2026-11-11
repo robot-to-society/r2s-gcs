@@ -90,6 +90,8 @@ pub struct AppState {
     pub basemaps: Vec<crate::config::Basemap>,
     /// DEM tiles for the 3D map; `None` turns 3D off.
     pub terrain_tiles: Option<String>,
+    /// 3D Tiles buildings for the map; `None` disables buildings.
+    pub buildings_tileset: Option<String>,
     pub terrain_encoding: String,
     /// Fetches the tiles of plugin `area` overlays (shared limits across every plugin).
     pub overlay_fetcher: crate::overlay_fetch::OverlayFetcher,
@@ -173,6 +175,7 @@ impl AppState {
             map_attribution: crate::config::Config::default().map_attribution,
             basemaps: crate::config::Config::default().basemaps(),
             terrain_tiles: crate::config::Config::default().terrain(),
+            buildings_tileset: crate::config::Config::default().buildings(),
             terrain_encoding: crate::config::Config::default().terrain_encoding().into(),
             overlay_fetcher: crate::overlay_fetch::OverlayFetcher::default(),
             plugins: crate::plugins::PluginRegistry::default(),
@@ -290,6 +293,13 @@ impl AppState {
 
     pub fn with_basemaps(self, basemaps: Vec<crate::config::Basemap>) -> Self {
         Self { basemaps, ..self }
+    }
+
+    pub fn with_buildings(self, buildings_tileset: Option<String>) -> Self {
+        Self {
+            buildings_tileset,
+            ..self
+        }
     }
 
     pub fn with_terrain(self, terrain_tiles: Option<String>, terrain_encoding: &str) -> Self {

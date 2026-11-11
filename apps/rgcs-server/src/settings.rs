@@ -44,6 +44,8 @@ pub struct AppSettings {
     pub basemaps: Vec<crate::config::Basemap>,
     /// DEM tile template for the 3D map; `null` when 3D is off.
     pub terrain_tiles: Option<String>,
+    /// 3D Tiles buildings; `null` when buildings are off.
+    pub buildings_tileset: Option<String>,
     /// Resolved DEM encoding: `mapbox` or `terrarium`, even when 3D is off.
     pub terrain_encoding: String,
     pub mavlink: MavlinkSettings,
@@ -98,6 +100,7 @@ async fn current(app: &AppState) -> rgcs_store::Result<AppSettings> {
         },
         basemaps: app.basemaps.clone(),
         terrain_tiles: app.terrain_tiles.clone(),
+        buildings_tileset: app.buildings_tileset.clone(),
         terrain_encoding: app.terrain_encoding.clone(),
         mavlink: MavlinkSettings {
             gcs_sysid: app.gcs.get(),

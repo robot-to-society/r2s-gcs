@@ -325,3 +325,23 @@ async fn track_minutes_default_validation_and_round_trip() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["data"]["map"]["track_minutes"], 0, "0 = no track");
 }
+
+#[tokio::test]
+async fn app_settings_include_the_buildings_tileset() {
+    let (app, state) = spawn_app().await;
+    let cookie = login(&app).await;
+    let (status, body, _) = call(&app, req(Method::GET, "/api/settings/app", Some(&cookie), None)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["data"]["buildings_tileset"],
+        "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json"
+    );
+    for tileset in [Some("https://buildings.local/tileset.json".to_string()), None] {
+        let app = rgcs_server::app::build(state.clone().with_buildings(tileset.clone()), None);
+        let cookie = login(&app).await;
+        let (status, body, _) = call(&app, req(Method::GET, "/api/settings/app", Some(&cookie), None)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert!(body["data"].get("buildings_tileset").is_some());
+        assert_eq!(body["data"]["buildings_tileset"], serde_json::json!(tileset));
+    }
+}

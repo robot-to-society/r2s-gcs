@@ -9,6 +9,7 @@ import { badgeEl, dragDelta, handleEl, midHandles, updateBadgeEl, type ContextMe
 import { cmdKey, emptyDraft, isTakeoff, moveItem, moveItems, setArc, shiftAlts, type Draft, type DraftItem } from './model'
 import type { Tool } from './store'
 import { useBasemapSwap } from '../map/basemaps'
+import { useBuildings3d } from '../map/buildings3d'
 import { useOverlays } from '../overlays/useOverlays'
 import { addPredictedLayer, setPredicted } from '../map/predictedLayer'
 import type { Basemap } from '../../shared/api/types'
@@ -36,6 +37,7 @@ interface Props {
   readonly basemap?: Basemap
   /** 2D / 3D; 3D needs `terrainTiles`. */
   readonly mode?: MapMode
+  readonly buildingsTileset?: string | null
   readonly terrainTiles?: string | null
   readonly terrainEncoding?: DemEncoding
   readonly vehicle: VehicleState | null
@@ -104,7 +106,7 @@ interface Badge {
   readonly el: HTMLDivElement
 }
 
-type Callbacks = Omit<Props, 'draft' | 'selected' | 'tool' | 'style' | 'basemap' | 'vehicle' | 'fitRequest' | 'mode' | 'terrainTiles' | 'terrainEncoding' | 'tab' | 'ceiling' | 'predict' | 'focus' | 'fitTo' | 'others' | 'pathColor' | 'panelCollapsed' | 'survey'>
+type Callbacks = Omit<Props, 'draft' | 'selected' | 'tool' | 'style' | 'basemap' | 'vehicle' | 'fitRequest' | 'mode' | 'buildingsTileset' | 'terrainTiles' | 'terrainEncoding' | 'tab' | 'ceiling' | 'predict' | 'focus' | 'fitTo' | 'others' | 'pathColor' | 'panelCollapsed' | 'survey'>
 
 /** Mission editing map (2D, and 3D with altitude / position drags): path, draggable badges, mid-leg inserts. */
 export function MissionMap(props: Props) {
@@ -188,6 +190,7 @@ export function MissionMap(props: Props) {
 
   // after the map exists (effects run in declaration order)
   useOverlays(map, loaded, 'plan')
+  useBuildings3d({ map, loaded, mode: props.mode ?? '2d', buildingsTileset: props.buildingsTileset ?? null, terrainTiles: props.terrainTiles ?? null })
   const is3d = props.mode === '3d' && (props.terrainTiles ?? null) !== null
   const pathColor = props.pathColor
   const pathColorRef = useRef(pathColor)

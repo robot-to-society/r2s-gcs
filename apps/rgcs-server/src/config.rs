@@ -70,6 +70,10 @@ fn basemap(
 pub const DEFAULT_TERRAIN_TILES: &str =
     "https://api.plateauview.mlit.go.jp/tiles/plateau-terrainrgb/{z}/{x}/{y}.png";
 
+/// Nationwide LOD1 buildings (latest data per city) for the 3D map.
+pub const DEFAULT_BUILDINGS_TILESET: &str =
+    "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json";
+
 /// The start error for a config that still sets the removed docomo key.
 const REMOVED_LTE_TILE_URL: &str = "`lte_tile_url` was removed: tile overlays are plugins now. \
      Delete the key and put the overlay in <plugins_dir>/<id>/plugin.toml (see PLUGINS.md)";
@@ -97,6 +101,8 @@ pub struct Config {
     pub basemaps: Vec<Basemap>,
     /// DEM tile template for the 3D map; `""` turns 3D off (offline sites).
     pub terrain_tiles: String,
+    /// 3D Tiles buildings; `""` disables buildings without disabling terrain.
+    pub buildings_tileset: String,
     /// Optional DEM encoding override; unknown values fall back to URL inference.
     pub terrain_encoding: Option<String>,
     /// Plugin directories (`<id>/plugin.toml`), read at start; `None` → `<data_dir>/plugins`.
@@ -169,6 +175,7 @@ impl Default for Config {
             log_fetch: LogFetch::Auto,
             basemaps: Vec::new(),
             terrain_tiles: DEFAULT_TERRAIN_TILES.into(),
+            buildings_tileset: DEFAULT_BUILDINGS_TILESET.into(),
             terrain_encoding: None,
             plugins_dir: None,
             ai: rgcs_ai::AiConfig::default(),
@@ -248,6 +255,12 @@ impl Config {
         (!url.is_empty()).then(|| url.to_string())
     }
 
+    /// The buildings tileset URL, `None` when buildings are turned off.
+    pub fn buildings(&self) -> Option<String> {
+        let url = self.buildings_tileset.trim();
+        (!url.is_empty()).then(|| url.to_string())
+    }
+
     /// Explicit encoding wins; the built-in PLATEAU URL uses Terrain-RGB, other URLs Terrarium.
     pub fn terrain_encoding(&self) -> &'static str {
         match self.terrain_encoding.as_deref() {
@@ -271,6 +284,22 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn buildings_tileset_default_and_disable() {
+        assert_eq!(
+            Config::parse("").unwrap().buildings().as_deref(),
+            Some("https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-lod1-latest/tileset.json")
+        );
+        for text in ["buildings_tileset = ''", "buildings_tileset = '   '"] {
+            assert_eq!(Config::parse(text).unwrap().buildings(), None);
+        }
+        let c = Config::parse("buildings_tileset = '  https://buildings.local/tileset.json  '").unwrap();
+        assert_eq!(
+            c.buildings().as_deref(),
+            Some("https://buildings.local/tileset.json")
+        );
+    }
 
     #[test]
     fn terrain_tiles_default_and_disable() {

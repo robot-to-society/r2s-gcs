@@ -65,6 +65,8 @@ interface Props {
   readonly basemap?: Basemap
   readonly basemaps?: readonly Basemap[]
   readonly onPickBasemap?: (id: string) => void
+  /** 3D Tiles buildings; `null` / absent disables buildings. */
+  readonly buildingsTileset?: string | null
   /** DEM tiles; `null` / absent → 2D only. */
   readonly terrainTiles?: string | null
   readonly terrainEncoding?: DemEncoding
@@ -80,7 +82,7 @@ const NUDGE = 0.0001
 const NO_TRANSFERS: ReadonlyMap<number, MissionTransfer> = new Map()
 
 /** The mission planning screen (2D subset) built on the Glass prototype's layout. */
-export function MissionView({ vehicles, transfers = NO_TRANSFERS, dict, style, basemap, basemaps = [], onPickBasemap, terrainTiles = null, terrainEncoding = 'terrarium', store = missionStore, plans = planSetStore, labels, opsSelected = null }: Props) {
+export function MissionView({ vehicles, transfers = NO_TRANSFERS, dict, style, basemap, basemaps = [], onPickBasemap, buildingsTileset = null, terrainTiles = null, terrainEncoding = 'terrarium', store = missionStore, plans = planSetStore, labels, opsSelected = null }: Props) {
   const mapMode = useMapMode()
   const is3d = mapMode === '3d' && terrainTiles !== null
   const ui = useMissionUi(store)
@@ -181,6 +183,7 @@ export function MissionView({ vehicles, transfers = NO_TRANSFERS, dict, style, b
         style={style}
         basemap={basemap}
         mode={mapMode}
+        buildingsTileset={buildingsTileset}
         terrainTiles={terrainTiles}
         terrainEncoding={terrainEncoding}
         vehicle={vehicle}
