@@ -37,6 +37,22 @@ describe('predictFor missionEnd', () => {
   })
 })
 
+describe('predictFor wpCircles', () => {
+  const home = { lat: 36.25, lon: 137.6, alt: 1500 }
+  const wp = (command: number, lat: number, lon = 137.6): MissionItem => ({ ...takeoff, command, lat, lon })
+  const items = [takeoff, wp(16, 36.26), wp(82, 36.27), wp(21, 36.28), wp(16, 0, 0), wp(178, 0, 0)]
+
+  it('rings every positioned waypoint / spline waypoint with the plane WP_RADIUS', () => {
+    const p = predictFor({ items, mission: { home } }, { kind: 'plane', params: { ...PLANE_DEFAULTS, wpRadius: 45 } }, null)!
+    expect(p.wpCircles).toEqual({ radius: 45, centers: [{ lat: 36.26, lon: 137.6 }, { lat: 36.27, lon: 137.6 }] })
+  })
+
+  it('uses the copter WP_RADIUS_M (WPNAV_RADIUS cm on older firmware)', () => {
+    const copter = pathModel('copter', new Map([['WPNAV_RADIUS', 300]]))!
+    expect(predictFor({ items, mission: { home } }, copter, null)!.wpCircles!.radius).toBe(3)
+  })
+})
+
 describe('pathModel', () => {
   it('planes and copters have a model (each asks for its own parameters); rovers and unknown vehicles none', () => {
     expect(pathModel('plane', new Map([['AIRSPEED_CRUISE', 20]]))).toMatchObject({ kind: 'plane', params: { airspeed: 20 } })

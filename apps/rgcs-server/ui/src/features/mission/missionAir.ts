@@ -110,6 +110,8 @@ export interface Predicted {
   readonly points: readonly PathPoint[]
   /** How many points are the mission itself; the plane's RTL tail follows (absent: all of them). */
   readonly missionEnd?: number
+  /** The vehicle's waypoint radius (m) round each waypoint / spline waypoint (Mission Planner's rings). */
+  readonly wpCircles?: { readonly radius: number; readonly centers: readonly LatLon[] }
 }
 
 /** Thin and translucent (the posts pass) so the planned legs stay the main line; climb-coloured. */

@@ -1,4 +1,5 @@
 import type { GeoPoint, Home, MissionItem, VehicleKind } from '../../shared/api/types'
+import { hasPosition } from '../mission/geo'
 import type { Predicted } from '../mission/missionAir'
 import { COPTER_PARAM_NAMES, copterParams, type CopterParams } from './copterParams'
 import { predictCopter } from './copterPath'
@@ -25,12 +26,22 @@ export function pathModel(kind: VehicleKind | null, values: ReadonlyMap<string, 
   return null
 }
 
+const RINGED = new Set([16, 82]) // NAV_WAYPOINT, NAV_SPLINE_WAYPOINT
+
+/** Where the waypoint radius rings go, with the radius the model flies to. */
+function wpCircles(items: readonly MissionItem[], model: PathModel): NonNullable<Predicted['wpCircles']> {
+  const radius = model.kind === 'plane' ? model.params.wpRadius : model.params.radius
+  const centers = items.filter((it) => RINGED.has(it.command) && hasPosition(it)).map((it) => ({ lat: it.lat, lon: it.lon }))
+  return { radius, centers }
+}
+
 /** The expected flight for a plan, from its home (or the vehicle's) — null without a home to start at. */
 export function predictFor(plan: Plan, model: PathModel, vehicleHome: GeoPoint | null): Predicted | null {
   const home: Home | null = plan.mission.home ?? (vehicleHome ? { lat: vehicleHome.lat, lon: vehicleHome.lon, alt: vehicleHome.alt } : null)
   if (!home) return null
   const at = { lat: home.lat, lon: home.lon }
-  if (model.kind === 'plane') return { home: at, ...predictPlaneParts(plan.items, home, model.params) }
+  const circles = wpCircles(plan.items, model)
+  if (model.kind === 'plane') return { home: at, ...predictPlaneParts(plan.items, home, model.params), wpCircles: circles }
   const points = predictCopter(plan.items, home, model.params)
-  return { home: at, points, missionEnd: points.length }
+  return { home: at, points, missionEnd: points.length, wpCircles: circles }
 }
