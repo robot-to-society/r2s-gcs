@@ -5,6 +5,8 @@ import { IconAltitude, IconFollow, IconHouse, IconNav, IconSignal, IconSpeed } f
 import { altText, battText, dotClass, homeDistText, speedText } from './format'
 import { BattBar } from './BattBar'
 import { ModeBadge } from './ModeBadge'
+import { ProblemChip } from '../fleet/ProblemChip'
+import type { Problem } from '../fleet/health'
 
 interface Props {
   readonly vehicle: VehicleState
@@ -15,6 +17,10 @@ interface Props {
   readonly following?: boolean
   /** An active AI 緊急介入 alert on this vehicle. */
   readonly guard?: boolean
+  /** Ctrl/⌘+click toggles this vehicle in the multi-selection. */
+  readonly onToggle?: (sysid: number) => void
+  readonly picked?: boolean
+  readonly problems?: readonly Problem[]
 }
 
 function signalTop(v: VehicleState): string {
@@ -24,15 +30,17 @@ function signalTop(v: VehicleState): string {
 }
 
 /** Prototype `.vrow`: icon column, name row (dot, name, mode, following, battery), stat row. Double-click follows (memory: ops map). */
-export function VehicleRow({ vehicle: v, selected, dict, onSelect, onFollow, following = false, guard = false }: Props) {
+export function VehicleRow({ vehicle: v, selected, dict, onSelect, onFollow, following = false, guard = false, onToggle, picked = false, problems = [] }: Props) {
+  const hasProblem = problems.length > 0
+  const click = (e: { ctrlKey: boolean; metaKey: boolean }) => ((e.ctrlKey || e.metaKey) && onToggle ? onToggle(v.sysid) : onSelect(v.sysid))
   return (
     <div
-      className={`vrow${selected ? ' sel' : ''}${guard ? ' guard' : ''}`}
+      className={`vrow${selected ? ' sel' : ''}${guard ? ' guard' : ''}${picked ? ' picked' : ''}${hasProblem ? ' problem' : ''}`}
       role="option"
-      aria-selected={selected}
+      aria-selected={selected || picked}
       tabIndex={0}
       title={onFollow ? dict.followHint : undefined}
-      onClick={() => onSelect(v.sysid)}
+      onClick={click}
       onDoubleClick={() => onFollow?.(v.sysid)}
       onKeyDown={(e) => e.key === 'Enter' && onSelect(v.sysid)}
     >
@@ -81,6 +89,7 @@ export function VehicleRow({ vehicle: v, selected, dict, onSelect, onFollow, fol
         <div className="grow" />
         <IconSignal top={signalTop(v)} />
       </div>
+      {hasProblem && <ProblemChip problems={problems} dict={dict} />}
     </div>
   )
 }

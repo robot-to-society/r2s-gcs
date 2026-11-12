@@ -1,6 +1,6 @@
 // The vehicle list row (UX review 2026-10-26): state readable without colour.
-import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import type { VehicleState } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
 import { VehicleRow } from './VehicleRow'
@@ -52,5 +52,34 @@ describe('VehicleRow', () => {
   it('a rover lists its distance from home instead of altitude', () => {
     const r = row({ lat: 36.001, lon: 139, home: { lat: 36, lon: 139, alt: 0 } })
     expect(within(r).getByTitle('ホームから')).toHaveTextContent('111 m')
+  })
+
+  it('ctrl_click_and_meta_click_toggle_instead_of_select', () => {
+    const onSelect = vi.fn()
+    const onToggle = vi.fn()
+    render(<VehicleRow vehicle={v} selected={false} dict={t('ja')} onSelect={onSelect} onToggle={onToggle} />)
+    const r = screen.getByRole('option')
+    fireEvent.click(r, { ctrlKey: true })
+    fireEvent.click(r, { metaKey: true })
+    expect(onToggle).toHaveBeenCalledTimes(2)
+    expect(onToggle).toHaveBeenCalledWith(4)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('a_plain_click_still_selects', () => {
+    const onSelect = vi.fn()
+    const onToggle = vi.fn()
+    render(<VehicleRow vehicle={v} selected={false} dict={t('ja')} onSelect={onSelect} onToggle={onToggle} />)
+    fireEvent.click(screen.getByRole('option'))
+    expect(onSelect).toHaveBeenCalledWith(4)
+    expect(onToggle).not.toHaveBeenCalled()
+  })
+
+  it('a_problem_vehicle_gets_the_problem_class_and_a_chip', () => {
+    const d = t('ja')
+    render(<VehicleRow vehicle={v} selected={false} dict={d} onSelect={() => {}} problems={['gps']} />)
+    const r = screen.getByRole('option')
+    expect(r.className).toContain('problem')
+    expect(within(r).getByText(d.fpProbGps)).toBeInTheDocument()
   })
 })

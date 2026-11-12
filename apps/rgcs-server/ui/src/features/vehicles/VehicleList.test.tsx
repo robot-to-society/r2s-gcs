@@ -72,4 +72,19 @@ describe('VehicleList follow (double-click, memory: ops map)', () => {
     expect(screen.getAllByRole('option').map((o) => o.querySelector('.nm')?.textContent)).toEqual(['UAV-02', 'UAV-01'])
     expect(localStorage.getItem('rgcs.vehicleSort')).toBe('alerts')
   })
+
+  it('marks every picked row selected', () => {
+    const vs = [mk(1, 'A', 'AUTO'), mk(2, 'B', 'AUTO'), mk(3, 'C', 'AUTO')]
+    render(<VehicleList vehicles={vs} selected={2} picked={new Set([1, 2])} dict={t('ja')} onSelect={() => {}} />)
+    expect(screen.getAllByRole('option').filter((o) => o.getAttribute('aria-selected') === 'true')).toHaveLength(2)
+  })
+
+  it('toggles from the rail with a modifier click', () => {
+    const onSelect = vi.fn()
+    const onToggle = vi.fn()
+    render(<VehicleList vehicles={[mk(1, 'A', 'AUTO')]} selected={null} aside="rail" dict={t('ja')} onSelect={onSelect} onToggle={onToggle} />)
+    fireEvent.click(screen.getByRole('button', { name: 'A' }), { ctrlKey: true })
+    expect(onToggle).toHaveBeenCalledWith(1)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
 })

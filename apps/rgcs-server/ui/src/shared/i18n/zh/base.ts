@@ -28,6 +28,7 @@ import type { uxJa } from '../ux'
 import type { inputFnsJa } from '../inputFns'
 import type { assignJa } from '../assign'
 import type { overlaysJa } from '../overlays'
+import type { fleetPanelJa } from '../fleetPanel'
 
 type ModuleKey =
   | keyof typeof logbookJa
@@ -58,6 +59,7 @@ type ModuleKey =
   | keyof typeof inputFnsJa
   | keyof typeof assignJa
   | keyof typeof overlaysJa
+  | keyof typeof fleetPanelJa
 
 /** Keys that live in baseJa only (every Dict key no module file defines). */
 export type BaseKey = Exclude<keyof Dict, ModuleKey>

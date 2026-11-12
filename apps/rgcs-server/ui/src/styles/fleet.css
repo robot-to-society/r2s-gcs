@@ -1,0 +1,4 @@
+/* Fleet panel: multi-selection and problem markers in the vehicle list */
+.vrow.picked { background: var(--accent-tint); border-color: var(--accent-line); }
+.vrow.problem { border-color: var(--danger); }
+.vrow .problem-chip { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 4px; justify-self: start; padding: 1px 8px; border-radius: 999px; font-size: 11px; color: var(--danger); background: var(--danger-tint); }
