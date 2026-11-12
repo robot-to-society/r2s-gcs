@@ -17,6 +17,7 @@ use tokio::time::MissedTickBehavior;
 
 use crate::app::AppState;
 use crate::config::{Config, Role};
+use crate::links::FORWARD_LINK_ID;
 
 /// The only MAVLink link today.
 pub const LINK_ID: &str = "link0";
@@ -29,6 +30,9 @@ pub struct NetworkConfig {
     pub listen: SocketAddr,
     pub mavlink_url: String,
     pub role: Role,
+    /// `[monitor] forward_listen` (`host:port`) when monitor mode is on.
+    pub forward_listen: Option<String>,
+    pub monitor_mode: bool,
 }
 
 impl Default for NetworkConfig {
@@ -38,6 +42,8 @@ impl Default for NetworkConfig {
             listen: c.listen,
             mavlink_url: c.mavlink_url,
             role: c.role,
+            forward_listen: None,
+            monitor_mode: false,
         }
     }
 }
@@ -52,6 +58,8 @@ pub struct NetworkInputs {
     /// Router states with their heartbeat age (ms).
     pub vehicles: Vec<(VehicleState, Option<u64>)>,
     pub link: LinkStatsSnapshot,
+    /// The Mission Planner forward link's stats (monitor mode only).
+    pub forward: Option<LinkStatsSnapshot>,
     pub cameras: Vec<(CameraProfile, Option<CameraSnapshot>)>,
     pub video: Vec<(SysId, VideoSourceStatus)>,
     pub media: MediaServer,
@@ -62,7 +70,7 @@ pub struct NetworkInputs {
 pub fn assemble(i: &NetworkInputs) -> NetworkTopology {
     NetworkTopology {
         server: server_node(i),
-        links: vec![link_info(i)],
+        links: links(i),
         vehicles: i.vehicles.iter().map(|(v, age)| vehicle(i, v, *age)).collect(),
         clients: i.clients.clone(),
         media: i.media.clone(),
@@ -88,6 +96,7 @@ fn server_node(i: &NetworkInputs) -> ServerNode {
         role: role_name(i.config.role).into(),
         uptime_s: i.uptime_s,
         started_unix_ms: i.started_unix_ms,
+        monitor_mode: i.config.monitor_mode,
     }
 }
 
@@ -101,12 +110,27 @@ fn link_kind(url: &str) -> MavLinkKind {
     }
 }
 
-fn link_info(i: &NetworkInputs) -> MavLinkInfo {
-    let s = &i.link;
+/// Monitor mode: the forward link first (the graph draws `links[0]`), then `link0` when
+/// `mavlink_url` is set. Normal mode: `link0` only.
+fn links(i: &NetworkInputs) -> Vec<MavLinkInfo> {
+    link_stats(i)
+        .into_iter()
+        .map(|(id, stats)| {
+            let url = if id == FORWARD_LINK_ID {
+                format!("udpin:{}", i.config.forward_listen.as_deref().unwrap_or_default())
+            } else {
+                i.config.mavlink_url.clone()
+            };
+            link_info(id, &url, stats, i)
+        })
+        .collect()
+}
+
+fn link_info(id: &str, url: &str, s: &LinkStatsSnapshot, i: &NetworkInputs) -> MavLinkInfo {
     MavLinkInfo {
-        id: LINK_ID.into(),
-        url: i.config.mavlink_url.clone(),
-        kind: link_kind(&i.config.mavlink_url),
+        id: id.into(),
+        url: url.into(),
+        kind: link_kind(url),
         connected: s.connected,
         connected_since_unix_ms: s.connected_since_unix_ms,
         reconnects: s.reconnects,
@@ -116,14 +140,14 @@ fn link_info(i: &NetworkInputs) -> MavLinkInfo {
         loss_pct: s.loss_pct,
         last_rx_age_ms: s.last_rx_age_ms,
         stale: s.rx_stale,
-        systems: systems(i),
+        systems: systems(s, i),
     }
 }
 
 /// Every system heard on the link; `vehicle` marks the ones the router tracks.
-fn systems(i: &NetworkInputs) -> Vec<NetSystem> {
+fn systems(s: &LinkStatsSnapshot, i: &NetworkInputs) -> Vec<NetSystem> {
     let mut by_sysid: BTreeMap<u8, Vec<NetComponent>> = BTreeMap::new();
-    for c in &i.link.components {
+    for c in &s.components {
         by_sysid.entry(c.sysid).or_default().push(component(c));
     }
     by_sysid
@@ -147,21 +171,45 @@ fn component(c: &ComponentStats) -> NetComponent {
     }
 }
 
-fn vehicle(i: &NetworkInputs, v: &VehicleState, heartbeat_age_ms: Option<u64>) -> NetVehicle {
-    let mut components: Vec<NetComponent> = i
-        .link
+/// (id, stats) of every listed link, in topology order.
+fn link_stats(i: &NetworkInputs) -> Vec<(&'static str, &LinkStatsSnapshot)> {
+    let mut out = Vec::with_capacity(2);
+    if let (Some(_), Some(f)) = (&i.config.forward_listen, &i.forward) {
+        out.push((FORWARD_LINK_ID, f));
+    }
+    if !i.config.mavlink_url.trim().is_empty() || out.is_empty() {
+        out.push((LINK_ID, &i.link));
+    }
+    out
+}
+
+/// The first link whose components contain `sysid`; the first link when none does.
+fn vehicle_link(i: &NetworkInputs, sysid: u8) -> (&'static str, Vec<NetComponent>) {
+    let all = link_stats(i);
+    let (id, stats) = all
+        .iter()
+        .find(|(_, s)| s.components.iter().any(|c| c.sysid == sysid))
+        .or_else(|| all.first())
+        .copied()
+        .unwrap_or((LINK_ID, &i.link));
+    let mut components: Vec<NetComponent> = stats
         .components
         .iter()
-        .filter(|c| c.sysid == v.sysid)
+        .filter(|c| c.sysid == sysid)
         .map(component)
         .collect();
     components.sort_by_key(|c| c.compid);
+    (id, components)
+}
+
+fn vehicle(i: &NetworkInputs, v: &VehicleState, heartbeat_age_ms: Option<u64>) -> NetVehicle {
+    let (link_id, components) = vehicle_link(i, v.sysid);
     NetVehicle {
         sysid: v.sysid,
         name: v.name.clone(),
         kind: v.kind,
         link: v.link,
-        link_id: LINK_ID.into(),
+        link_id: link_id.into(),
         heartbeat_age_ms,
         components,
         camera: i
@@ -254,6 +302,8 @@ async fn cameras(app: &AppState) -> Vec<(CameraProfile, Option<CameraSnapshot>)>
 pub async fn collect(app: &AppState) -> NetworkTopology {
     let vehicles = vehicles(app).await;
     let link = app.link_stats.snapshot(app.link_stats.now_ms());
+    let forward = (app.monitor_mode && app.network.forward_listen.is_some())
+        .then(|| app.forward_stats.snapshot(app.forward_stats.now_ms()));
     let cameras = cameras(app).await;
     let video = app
         .video
@@ -270,6 +320,7 @@ pub async fn collect(app: &AppState) -> NetworkTopology {
         now_unix_ms: crate::app::unix_ms(),
         vehicles,
         link,
+        forward,
         cameras,
         video,
         media: app.media.status(),
@@ -359,12 +410,15 @@ mod tests {
                 listen: "127.0.0.1:8110".parse().unwrap(),
                 mavlink_url: "tcp:127.0.0.1:5760".into(),
                 role: Role::Standalone,
+                forward_listen: None,
+                monitor_mode: false,
             },
             hostname: "rgcs-pi".into(),
             uptime_s: 42,
             started_unix_ms: 1_000,
             now_unix_ms: 43_000,
             vehicles: vec![(vehicle, Some(400))],
+            forward: None,
             link: LinkStatsSnapshot {
                 connected: true,
                 connected_since_unix_ms: Some(2_000),
@@ -524,6 +578,62 @@ mod tests {
         let t = assemble(&inputs());
         assert_eq!(t.unconfigured, UNCONFIGURED_STANDALONE.to_vec());
         assert_eq!(t.at_unix_ms, 43_000);
+    }
+
+    fn forward_snapshot() -> LinkStatsSnapshot {
+        LinkStatsSnapshot {
+            components: vec![
+                comp(255, 190, ComponentKind::Gcs, 1.0),
+                comp(1, 1, ComponentKind::Autopilot, 10.0),
+            ],
+            ..inputs().link
+        }
+    }
+
+    fn monitor_inputs() -> NetworkInputs {
+        let mut i = inputs();
+        i.config.monitor_mode = true;
+        i.config.forward_listen = Some("0.0.0.0:14552".into());
+        i.forward = Some(forward_snapshot());
+        i
+    }
+
+    #[test]
+    fn monitor_topology_lists_the_forward_link_first() {
+        let t = assemble(&monitor_inputs());
+        assert_eq!(t.links.len(), 2);
+        assert_eq!(t.links[0].id, "mp_forward");
+        assert_eq!(t.links[0].kind, MavLinkKind::Udpin);
+        assert_eq!(t.links[0].url, "udpin:0.0.0.0:14552");
+        assert_eq!(t.links[1].id, "link0");
+        assert!(t.server.monitor_mode);
+        assert_eq!(t.vehicles[0].link_id, "mp_forward");
+    }
+
+    #[test]
+    fn monitor_without_mavlink_url_has_one_link() {
+        let mut i = monitor_inputs();
+        i.config.mavlink_url = String::new();
+        let t = assemble(&i);
+        assert_eq!(t.links.len(), 1);
+        assert_eq!(t.links[0].id, "mp_forward");
+    }
+
+    #[test]
+    fn normal_topology_is_unchanged() {
+        let t = assemble(&inputs());
+        assert_eq!(t.links.len(), 1);
+        assert_eq!(t.links[0].id, "link0");
+        assert!(!t.server.monitor_mode);
+        assert_eq!(t.vehicles[0].link_id, "link0");
+    }
+
+    #[test]
+    fn forward_systems_mark_gcs_as_not_a_vehicle() {
+        let t = assemble(&monitor_inputs());
+        let sys = &t.links[0].systems;
+        assert!(!sys.iter().find(|s| s.sysid == 255).unwrap().vehicle);
+        assert!(sys.iter().find(|s| s.sysid == 1).unwrap().vehicle);
     }
 
     #[test]

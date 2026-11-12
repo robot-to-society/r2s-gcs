@@ -4,4 +4,8 @@ export type ServerNode = { hostname: string, version: string, build: string, lis
 /**
  * "standalone" | "edge" | "hub"
  */
-role: string, uptime_s: number, started_unix_ms: number, };
+role: string, uptime_s: number, started_unix_ms: number, 
+/**
+ * Listen-only monitor mode: nothing is written to any vehicle.
+ */
+monitor_mode: boolean, };

@@ -11,7 +11,7 @@ const NOW = 1_000_000
 // The topology shape the server sends: one link, two vehicles, two clients, a reachable MediaMTX.
 const fixture = (o: Partial<NetworkTopology> = {}): NetworkTopology =>
   topology(NOW, {
-    server: { hostname: 'gcs', version: '0.1.0', build: 'dev', listen: '127.0.0.1:8110', role: 'standalone', uptime_s: 42, started_unix_ms: 0 },
+    server: { hostname: 'gcs', version: '0.1.0', build: 'dev', listen: '127.0.0.1:8110', role: 'standalone', uptime_s: 42, started_unix_ms: 0, monitor_mode: false },
     links: [
       mavLink({
         rx_msgs_per_s: 32,

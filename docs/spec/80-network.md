@@ -63,8 +63,8 @@
 
 - `GET /api/network` → `NetworkTopology`(50 §2.8)。WS `network_status` は `{topology}` の**全体**を 1 Hz(差分ではない。スタンドアロンの全体は数 kB で、差分の合成と欠けたキーの扱いが不要になる)。`snapshot` には含めず、画面を開いたときに GET する。
 - **実データ**:
-  - `server`: ホスト名、版、ビルド、待受(`listen`)、役割(`standalone` / `edge` / `hub`)、稼働時間、起動時刻。
-  - `links`: MAVLink リンク。今は 1 本(`id: "link0"`、`config.mavlink_url`、種類は URL から)。接続状態、接続時刻、再接続回数、最後のエラー(接続に成功すると消える)、受信なし(`stale`)、受信 msg/s・bytes/s(推定)、ロス %、最終受信からの経過、`systems`(リンク上の全 SYSID と COMPID ごとの統計。FC の HEARTBEAT が無い SYSID、例えば別の GCS は `vehicle: false` でここにだけ出し、機体ブロックにはしない)。
+  - `server`: ホスト名、版、ビルド、待受(`listen`)、役割(`standalone` / `edge` / `hub`)、稼働時間、起動時刻、`monitor_mode`(受信専用モード。MP モニタ、2026-11-12 の設計)。
+  - `links`: MAVLink リンク。通常は 1 本(`id: "link0"`、`config.mavlink_url`、種類は URL から)。モニタモードでは先頭に Mission Planner の転送リンク `mp_forward`(`udpin:<forward_listen>`、`LinkStats` は専用)が入り、`mavlink_url` が空でなければ `link0` が続く(グラフは `links[0]` を描くので転送リンクが見える。機体の `link_id` は、その SYSID を最初に聞いたリンク)。接続状態、接続時刻、再接続回数、最後のエラー(接続に成功すると消える)、受信なし(`stale`)、受信 msg/s・bytes/s(推定)、ロス %、最終受信からの経過、`systems`(リンク上の全 SYSID と COMPID ごとの統計。FC の HEARTBEAT が無い SYSID、例えば別の GCS は `vehicle: false` でここにだけ出し、機体ブロックにはしない)。
   - `vehicles`: SYSID、名前、種別、リンク状態(`ok` / `delay` / `lost`)、ハートビートの経過、コンポーネント(COMPID、種類、MAV_TYPE、msg/s、ロス、最終受信)、カメラ接続(`camera`: 種類、`tcp_udp` / `via_fc`、接続先、接続中か、ファーム版、最後のエラー)、映像経路(`video`: 映像元、RTSP DESCRIBE の到達、検索中、WHEP パス)。
   - `media`: MediaMTX の WHEP 上流(userinfo を除去)と到達可否(TCP 接続、5 s ごと、1 s タイムアウト、初回前は `null`)。
   - `clients`: 接続中の WS セッション(ユーザー名、ロール、TCP の相手 `ip:port`、ブラウザ、接続時刻)。ブラウザのタブ 1 つが 1 行。

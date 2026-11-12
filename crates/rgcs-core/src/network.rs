@@ -49,6 +49,8 @@ pub struct ServerNode {
     pub uptime_s: u64,
     #[ts(type = "number")]
     pub started_unix_ms: u64,
+    /// Listen-only monitor mode: nothing is written to any vehicle.
+    pub monitor_mode: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -260,6 +262,7 @@ mod tests {
                 role: "standalone".into(),
                 uptime_s: 3600,
                 started_unix_ms: 1_759_996_400_000,
+                monitor_mode: false,
             },
             links: vec![MavLinkInfo {
                 id: "link0".into(),

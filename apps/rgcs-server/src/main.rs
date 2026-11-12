@@ -74,6 +74,11 @@ async fn main() -> anyhow::Result<()> {
             listen: config.listen,
             mavlink_url: config.mavlink_url.clone(),
             role: config.role,
+            forward_listen: link_plan
+                .forward
+                .as_ref()
+                .map(|_| config.monitor.forward_listen.clone()),
+            monitor_mode: link_plan.mode == rgcs_mavlink::LinkMode::Monitor,
         })
         .with_video_timings(rgcs_video::Timings {
             timeout: Duration::from_millis(config.video_probe_timeout_ms),
