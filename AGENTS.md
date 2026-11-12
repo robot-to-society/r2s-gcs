@@ -240,7 +240,7 @@ as of 2026-11-09). They are not part of this repository's `.github/` yet.
 - **Stop processes by PID.** No `pkill` or pattern kills.
 - Unless asked, do not send commands to a vehicle or write parameters; a mission
   upload is a write — leave it to the user.
-- SITL homes: Miho airfield 三保飛行場 (35.0152548, 138.5309761, 2.2), +100 m north per vehicle;
+- SITL homes: Miho airfield 三保飛行場 (35.0152357, 138.5295886, 2.0 (runway, heading 147°)), +35 m along the runway per vehicle (`SITL_STEP`);
   the QuadPlane uses its own home (see `scripts/dev.sh`, `QUADPLANE_HOME`).
 - API calls with curl need the header `-H 'X-Requested-With: rgcs'` and a login
   cookie. The development login is documented in the README (development only —

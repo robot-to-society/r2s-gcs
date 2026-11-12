@@ -6,7 +6,7 @@
 #   scripts/dev.sh --no-sitl  # reuse a SITL you already started on tcp:5760
 #   scripts/dev.sh --siyi-sim # also run the MT11 simulator on 37260 and point UAV-01's camera at it
 #   scripts/dev.sh --video    # also run MediaMTX + ffmpeg test pattern (scripts/dev-video.sh)
-#   scripts/dev.sh --sitl 3   # three SITL vehicles (SYSID 1..3, homes ~100 m apart) through
+#   scripts/dev.sh --sitl 3   # three SITL vehicles (SYSID 1..3, homes 35 m apart on the runway) through
 #                             # scripts/mav-relay.py on udp:14550 -> rgcs-server udpin:14551
 #   scripts/dev.sh --quadplane  # add one ArduPlane QuadPlane SITL after the copters (next SYSID,
 #                             # through the relay; needs build/sitl/bin/arduplane)
@@ -40,7 +40,9 @@ QUADPLANE_PARAMS="$ARDUPILOT_DIR/Tools/autotest/default_params/quadplane.parm"
 PLANE_PARAMS="$ARDUPILOT_DIR/Tools/autotest/models/plane.parm"
 ROVER_BIN="$ARDUPILOT_DIR/build/sitl/bin/ardurover"
 ROVER_PARAMS="$ARDUPILOT_DIR/Tools/autotest/default_params/rover.parm"
-SITL_HOME="${SITL_HOME:-35.0152548,138.5309761,2.2,0}"  # 三保飛行場 (GSI place name; elevation from the GSI 1 m DEM)
+SITL_HOME="${SITL_HOME:-35.0152357,138.5295886,2.0,147}"  # 三保飛行場 runway, NW part, facing down it (GSI photo + 1 m DEM)
+# Each next vehicle sits SITL_STEP (dlat,dlon) further on: 35 m along the runway (heading 147°).
+SITL_STEP="${SITL_STEP:--0.0002636,0.0002146}"
 # The QuadPlane flies from 那智勝浦 (the home of the saved plan nachikatsuura_abso_loiter), not 三保飛行場.
 QUADPLANE_HOME="${QUADPLANE_HOME:-33.6682026,135.9041309,87.36,0}"
 SITL_SPEEDUP="${SITL_SPEEDUP:-1}"
@@ -107,9 +109,9 @@ if ! [[ "$SITL_COUNT" =~ ^[0-9]$ ]] || { [ "$SITL_COUNT" = 0 ] && [ "$EXTRAS" = 
   exit 2
 fi
 
-# The i-th vehicle's home: SITL_HOME moved ~100 m north per vehicle.
+# The i-th vehicle's home: SITL_HOME moved i * SITL_STEP.
 home_of() {
-  awk -v h="$SITL_HOME" -v i="$1" 'BEGIN { split(h, p, ","); printf "%.6f,%s,%s,%s", p[1] + i * 0.0009, p[2], p[3], p[4] }'
+  awk -v h="$SITL_HOME" -v s="$SITL_STEP" -v i="$1" 'BEGIN { split(h, p, ","); split(s, d, ","); printf "%.7f,%.7f,%s,%s", p[1] + i * d[1], p[2] + i * d[2], p[3], p[4] }'
 }
 
 # start_sitl <name> <vehicle> <instance> <home> <log> [relay]: one SITL, natively or (--docker) in a
@@ -144,7 +146,7 @@ start_sitl() {
 }
 
 # One non-copter SITL after the copters: start_extra <name> <label> <vehicle> [home].
-# Takes the next instance from $n (next SYSID n+1; home n*100 m north unless given) and advances it.
+# Takes the next instance from $n (next SYSID n+1; home n * SITL_STEP along the runway unless given) and advances it.
 start_extra() {
   local home="${4:-$(home_of "$n")}"
   echo "[dev] starting $2 SITL (SYSID $((n + 1)), home $home) -> $DEV_DIR/sitl-$1.log"
