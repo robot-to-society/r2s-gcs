@@ -88,8 +88,24 @@ async fn health_and_me_report_the_mode() {
 
 #[tokio::test]
 async fn read_only_gets_answer_from_the_cache_without_waiting() {
-    let (app, state, _q, mut outgoing) = spawn_app_monitor().await;
+    // A mission known from an earlier normal-mode run, written through the real PUT path.
+    let (normal, state, link) = spawn_app_with_link().await;
     seed_copter(&state, 1, COPTER_STABILIZE, false, false).await;
+    let normal_cookie = login(&normal).await;
+    let stored = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let _fake = fake_vehicle_mission(link, state.missions.clone(), 1, stored.clone(), FakeMode::Normal);
+    let plan = serde_json::to_value(rgcs_core::demo20()).unwrap();
+    let put = req(
+        Method::PUT,
+        "/api/vehicles/1/mission",
+        Some(&normal_cookie),
+        Some(plan),
+    );
+    assert_eq!(call(&normal, put).await.0, StatusCode::OK);
+    assert!(state.missions.known(1).is_some());
+    let written = stored.lock().unwrap().len();
+
+    let app = rgcs_server::app::build(state.with_monitor_mode(true), None);
     let cookie = login(&app).await;
     for path in [
         "/api/vehicles/1/params/pick?names=WPNAV_SPEED",
@@ -100,29 +116,15 @@ async fn read_only_gets_answer_from_the_cache_without_waiting() {
         assert_eq!(status, StatusCode::OK, "{path}");
         assert!(started.elapsed() < Duration::from_millis(1500), "{path} waited");
     }
-    assert!(outgoing.try_recv().is_err());
-    let plan = rgcs_core::Mission {
-        id: None,
-        name: "earlier".into(),
-        sysid: Some(1),
-        default_alt: 30.0,
-        default_frame: rgcs_core::MissionFrame::Rel,
-        speed: 5.0,
-        home: None,
-        items: vec![],
-        fence: vec![],
-        rally: vec![],
-        surveys: vec![],
-    };
-    state.missions.remember(1, &plan);
-    assert!(state.missions.known(1).is_some());
-    let (status, body, _) = call(
-        &app,
-        req(Method::GET, "/api/vehicles/1/mission/known", Some(&cookie), None),
-    )
-    .await;
+    let known = req(Method::GET, "/api/vehicles/1/mission/known", Some(&cookie), None);
+    let (status, body, _) = call(&app, known).await;
     assert_eq!(status, StatusCode::OK);
     assert!(body["data"].is_null());
+    assert_eq!(
+        stored.lock().unwrap().len(),
+        written,
+        "nothing reached the fake vehicle"
+    );
 }
 
 #[tokio::test]
