@@ -60,7 +60,7 @@
    scripts/dev.sh --docker --sitl 1 --quadplane --plane --rover --siyi-sim --video
    ```
    - UI は http://127.0.0.1:5173 で、ログインは admin / admin です。
-   - UAV-01 コプター、UAV-02 QuadPlane、UAV-03 Plane、UAV-04 Rover。ホームは上高地(36.2509, 137.6385, 1505 m)から 100 m ずつ北です。
+   - UAV-01 コプター、UAV-02 QuadPlane、UAV-03 Plane、UAV-04 Rover。ホームは三保飛行場(35.0152548, 138.5309761, 2.2 m)から 100 m ずつ北です。
      ただし QuadPlane だけは那智勝浦(33.6682026, 135.9041309, 87.36 m、2026-10-31〜)。`QUADPLANE_HOME=lat,lon,alt,yaw` で変えられます。
    - Ctrl-C でコンテナも含めて止まります。
 10. テストを流して確認します(§3 の既知の失敗を除いて通るはずです)。
@@ -76,8 +76,8 @@
 |---|---|
 | ビルド | `scripts/sitl-docker.sh build` |
 | dev スタック(中継経由) | `scripts/dev.sh --docker ...`(内部で `run <name> <vehicle> <I> <home> --relay 14550`) |
-| 単体の SITL をホストの tcp:5760 に | `scripts/sitl-docker.sh run e2e copter 0 36.2509,137.6385,1505,0 --publish` |
-| 実験用の SITL(dev スタックと別) | `scripts/sitl-docker.sh run scratch6 copter 6 36.2509,137.6385,1505,0 --publish` → tcp 5820 / 5822 / 5823、RC 入力 udp 5561 |
+| 単体の SITL をホストの tcp:5760 に | `scripts/sitl-docker.sh run e2e copter 0 35.0152548,138.5309761,2.2,0 --publish` |
+| 実験用の SITL(dev スタックと別) | `scripts/sitl-docker.sh run scratch6 copter 6 35.0152548,138.5309761,2.2,0 --publish` → tcp 5820 / 5822 / 5823、RC 入力 udp 5561 |
 | 止める | `scripts/sitl-docker.sh stop <name>`(コンテナ名は `rgcs-sitl-<name>`) |
 
 - 機体の種類は `copter | quadplane | plane | rover`。SYSID はインスタンス番号 + 1(`SITL_SYSID` で変更可)です。
@@ -102,7 +102,7 @@ Claude Code はリポジトリ直下の `CLAUDE.md` を自動で読みます。�
 - 頼まれない限り、機体へのコマンド送信やパラメータの書き込みはしない。ミッションのアップロードも書き込みに当たるので、ユーザーに任せる。
 - dev スタックのポートには直接触らない: 5760〜5793、8000、5173、14550、14551、37260。実験用の SITL はインスタンス 6 / 7 を使う。
 - プロセスはパターンで kill しない(pkill 禁止)。PID を指定して止める。
-- SITL のホームは上高地: 36.2509, 137.6385, 1505。
+- SITL のホームは三保飛行場: 35.0152548, 138.5309761, 2.2。
 - curl でサーバー API を叩くときは `X-Requested-With: rgcs` ヘッダが必要。`POST /api/auth/login`(admin / admin)で Cookie を取る。
 - AI 関連のテストで本物の LLM を呼ばない。API キーをログ、出力、コミットに出さない。
 - 外部データ(気象など)のテストで本物のインターネットに出ない(fixture とローカルの偽サーバー)。SITL の故障注入は実験用の SITL だけで行う。
