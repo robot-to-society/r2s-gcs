@@ -18,6 +18,7 @@ use tracing::{info, warn};
 use crate::heartbeat::is_flight_controller;
 use crate::interval::IntervalRequester;
 use crate::link::LinkUrl;
+use crate::mode::{LinkMode, LinkOptions};
 use crate::queue::{Ack, Outgoing};
 use crate::router::{Clock, Router, RouterEvent};
 
@@ -73,6 +74,7 @@ struct LinkState {
     sequence: u8,
     gcs: rgcs_core::GcsId,
     inspector: crate::inspector::Inspector,
+    mode: LinkMode,
 }
 
 /// Aborts the router ticker when `run_link` returns.
@@ -98,12 +100,20 @@ async fn tick_router(router: Arc<Mutex<Router>>, events: mpsc::Sender<RouterEven
     }
 }
 
+/// [`run_link_with`] in normal mode.
+pub async fn run_link(url: LinkUrl, router: Arc<Mutex<Router>>, ch: LinkChannels) {
+    run_link_with(url, router, ch, LinkOptions::default()).await
+}
+
 /// Runs until the `events` receiver is dropped. Reconnects after any link error.
-pub async fn run_link(url: LinkUrl, router: Arc<Mutex<Router>>, mut ch: LinkChannels) {
+pub async fn run_link_with(
+    url: LinkUrl,
+    router: Arc<Mutex<Router>>,
+    mut ch: LinkChannels,
+    opts: LinkOptions,
+) {
     let address = url.mavlink_address();
-    let clock = TaskClock {
-        started: Instant::now(),
-    };
+    let clock = TaskClock { started: opts.origin };
     let _ticker = AbortOnDrop(tokio::spawn(tick_router(
         router.clone(),
         ch.events.clone(),
@@ -112,6 +122,7 @@ pub async fn run_link(url: LinkUrl, router: Arc<Mutex<Router>>, mut ch: LinkChan
     let mut link = LinkState {
         gcs: ch.gcs.clone(),
         inspector: ch.inspector.clone(),
+        mode: opts.mode,
         ..LinkState::default()
     };
     loop {
@@ -196,12 +207,9 @@ async fn receive_loop(
                 Some(Err(reason)) => return Ok(reason),
                 None => return Ok("link closed".into()),
             },
-            out = ch.outgoing.recv() => match out {
+            out = ch.outgoing.recv(), if link.mode.transmits() => match out {
                 Some(o) => {
-                    let header = tx_frame(link, &o.message);
-                    if let Err(e) = conn.send(&header, &o.message).await {
-                        warn!(error = %e, "mavlink send failed");
-                    }
+                    transmit(&conn, link, &o.message).await;
                 }
                 None => return Err(()),
             },
@@ -220,7 +228,7 @@ async fn handle_special(
     now: Clock,
 ) {
     match msg {
-        MavMessage::HEARTBEAT(hb) if is_flight_controller(hb.autopilot) => {
+        MavMessage::HEARTBEAT(hb) if link.mode.transmits() && is_flight_controller(hb.autopilot) => {
             request_streams(conn, router, link, header, now).await;
         }
         MavMessage::COMMAND_ACK(ack) => {
@@ -276,15 +284,39 @@ async fn request_streams(
             target_component: fc.component_id,
             ..COMMAND_LONG_DATA::DEFAULT
         });
-        let header = tx_frame(link, &cmd);
-        match conn.send(&header, &cmd).await {
-            Ok(_) => info!(
+        match transmit(conn, link, &cmd).await {
+            Transmit::Sent => info!(
                 sysid = fc.system_id,
                 msg_id = r.msg_id,
                 interval_us = r.interval_us,
                 "requested stream"
             ),
-            Err(e) => warn!(error = %e, msg_id = r.msg_id, "SET_MESSAGE_INTERVAL send failed"),
+            Transmit::Failed => warn!(msg_id = r.msg_id, "SET_MESSAGE_INTERVAL send failed"),
+            Transmit::Blocked => {}
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Transmit {
+    Sent,
+    Blocked,
+    Failed,
+}
+
+/// The only place a frame is written to the link. In monitor mode it drops the frame before
+/// it is sequenced or recorded as Tx; reaching that branch means a caller bypassed the gates.
+async fn transmit(conn: &Conn, link: &mut LinkState, msg: &MavMessage) -> Transmit {
+    if !link.mode.transmits() {
+        warn!("monitor mode: dropped an outgoing MAVLink frame");
+        return Transmit::Blocked;
+    }
+    let header = tx_frame(link, msg);
+    match conn.send(&header, msg).await {
+        Ok(_) => Transmit::Sent,
+        Err(e) => {
+            warn!(error = %e, "mavlink send failed");
+            Transmit::Failed
         }
     }
 }
@@ -311,6 +343,13 @@ fn next_header(link: &mut LinkState) -> MavHeader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_transmit_touches_the_socket() {
+        let src = include_str!("connection.rs");
+        let production = src.split("#[cfg(test)]").next().unwrap();
+        assert_eq!(production.matches("conn.send(").count(), 1);
+    }
 
     #[test]
     fn outgoing_sequence_increments_and_wraps() {
