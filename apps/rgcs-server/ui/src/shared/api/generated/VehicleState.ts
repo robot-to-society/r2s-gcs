@@ -6,6 +6,7 @@ import type { Gps } from "./Gps";
 import type { LinkStatus } from "./LinkStatus";
 import type { NavInfo } from "./NavInfo";
 import type { VehicleKind } from "./VehicleKind";
+import type { VtolState } from "./VtolState";
 
 export type VehicleState = { sysid: number, name: string, kind: VehicleKind, 
 /**
@@ -44,4 +45,8 @@ attitude?: Attitude,
  * A plane that also hovers (QuadPlane, tiltrotor, tailsitter): EXTENDED_SYS_STATE.vtol_state
  * or a VTOL MAV_TYPE. Picks the 3D model; omitted while false.
  */
-vtol?: boolean, };
+vtol?: boolean, 
+/**
+ * A plane's flight regime from EXTENDED_SYS_STATE: unknown until that message is seen; a plain plane reads `fw`. Not filled for other kinds.
+ */
+vtol_state?: VtolState, };

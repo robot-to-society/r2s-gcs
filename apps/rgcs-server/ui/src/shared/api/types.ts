@@ -105,6 +105,7 @@ export type { VehicleKind } from './generated/VehicleKind'
 export type { VehicleMessage } from './generated/VehicleMessage'
 export type { VehicleState } from './generated/VehicleState'
 export type { VehicleStateDiff } from './generated/VehicleStateDiff'
+export type { VtolState } from './generated/VtolState'
 export type { VehicleSummary } from './generated/VehicleSummary'
 
 export type SysId = number

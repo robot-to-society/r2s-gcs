@@ -6,6 +6,7 @@ import type { Gps } from "./Gps";
 import type { LinkStatus } from "./LinkStatus";
 import type { NavInfo } from "./NavInfo";
 import type { VehicleKind } from "./VehicleKind";
+import type { VtolState } from "./VtolState";
 
 /**
  * Fields of [`VehicleState`] that changed since the previous WebSocket frame.
@@ -14,4 +15,4 @@ export type VehicleStateDiff = { name?: string, kind?: VehicleKind, mode?: strin
 /**
  * `Some(None)` means the heading became unknown.
  */
-hdg?: number | null, ground_speed?: number, climb?: number, battery?: Battery, link?: LinkStatus, last_rx_ms?: number, gps?: Gps, warn?: boolean, unread?: number, cog?: number | null, nav?: NavInfo | null, target?: GeoPoint | null, home?: GeoPoint | null, attitude?: Attitude | null, vtol?: boolean, };
+hdg?: number | null, ground_speed?: number, climb?: number, battery?: Battery, link?: LinkStatus, last_rx_ms?: number, gps?: Gps, warn?: boolean, unread?: number, cog?: number | null, nav?: NavInfo | null, target?: GeoPoint | null, home?: GeoPoint | null, attitude?: Attitude | null, vtol?: boolean, vtol_state?: VtolState, };

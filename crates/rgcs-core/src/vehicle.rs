@@ -16,6 +16,25 @@ pub enum VehicleKind {
     Other,
 }
 
+/// A plane's flight regime (EXTENDED_SYS_STATE).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, rename_all = "snake_case")]
+pub enum VtolState {
+    Mc,
+    Fw,
+    ToFw,
+    ToMc,
+    #[default]
+    Unknown,
+}
+
+impl VtolState {
+    pub fn is_unknown(&self) -> bool {
+        *self == Self::Unknown
+    }
+}
+
 /// Link health derived from the age of the last HEARTBEAT (3 s, 10 s).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -93,6 +112,10 @@ pub struct VehicleState {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub vtol: bool,
+    /// A plane's flight regime from EXTENDED_SYS_STATE: unknown until that message is seen; a plain plane reads `fw`. Not filled for other kinds.
+    #[serde(default, skip_serializing_if = "VtolState::is_unknown")]
+    #[ts(as = "Option<VtolState>", optional)]
+    pub vtol_state: VtolState,
 }
 
 /// Roll (right wing down positive) and pitch (nose up positive), degrees.
@@ -156,6 +179,7 @@ impl VehicleState {
             home: None,
             attitude: None,
             vtol: false,
+            vtol_state: VtolState::Unknown,
         }
     }
 }
@@ -241,6 +265,8 @@ pub struct VehicleStateDiff {
     pub attitude: Option<Option<Attitude>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vtol: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vtol_state: Option<VtolState>,
 }
 
 macro_rules! changed {
@@ -278,6 +304,7 @@ impl VehicleStateDiff {
             home: Some(s.home),
             attitude: Some(s.attitude),
             vtol: Some(s.vtol),
+            vtol_state: Some(s.vtol_state),
         }
     }
 }
@@ -309,7 +336,8 @@ pub fn diff(prev: &VehicleState, next: &VehicleState) -> Option<VehicleStateDiff
         target,
         home,
         attitude,
-        vtol
+        vtol,
+        vtol_state
     );
     (d != VehicleStateDiff::default()).then_some(d)
 }
@@ -320,6 +348,30 @@ mod tests {
 
     fn base() -> VehicleState {
         VehicleState::new(1, "UAV-01")
+    }
+
+    #[test]
+    fn vtol_state_starts_unknown_is_omitted_and_diffs_when_it_changes() {
+        assert_eq!(base().vtol_state, VtolState::Unknown);
+        assert!(!serde_json::to_string(&base()).unwrap().contains("vtol_state"));
+        let next = VehicleState {
+            vtol_state: VtolState::Mc,
+            ..base()
+        };
+        assert!(serde_json::to_string(&next)
+            .unwrap()
+            .contains("\"vtol_state\":\"mc\""));
+        assert_eq!(
+            diff(&base(), &next).expect("changed").vtol_state,
+            Some(VtolState::Mc)
+        );
+        assert_eq!(
+            VehicleStateDiff::full(&next).vtol_state,
+            Some(VtolState::Mc)
+        );
+        let back: VehicleState =
+            serde_json::from_str(&serde_json::to_string(&base()).unwrap()).unwrap();
+        assert_eq!(back.vtol_state, VtolState::Unknown);
     }
 
     #[test]
