@@ -31,6 +31,7 @@ import { inputFnsZh } from './inputFns'
 import { assignZh } from './assign'
 import { overlaysZh } from './overlays'
 import { fleetPanelZh } from './fleetPanel'
+import { monitorZh } from './monitor'
 
 // Typed as the full Dict so a key added to any module without a zh string fails the type check.
 const all: Dict = {
@@ -64,6 +65,7 @@ const all: Dict = {
   ...assignZh,
   ...overlaysZh,
   ...fleetPanelZh,
+  ...monitorZh,
 }
 
 export const zhStrings: Partial<Dict> = all

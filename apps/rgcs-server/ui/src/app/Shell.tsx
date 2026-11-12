@@ -30,6 +30,7 @@ import { NO_MODAL, type Modal } from './modal'
 import { useCalibAttention } from '../features/calibration'
 import { panelSysid, togglePin } from './pin'
 import { useCameraSettingsFlow } from './useCameraSettingsFlow'
+import { setMonitorMode } from '../shared/api/monitorMode'
 import { roiStart, roiStop, runButtonAction, useActiveRoiName } from './roiActions'
 import { usePlace } from './usePlace'
 import { useSelection } from './selection'
@@ -60,6 +61,7 @@ interface Props {
 /** The signed-in application: header, stage with floating panels, footer. */
 export function Shell({ me, lang }: Props) {
   const dict = t(lang)
+  useEffect(() => setMonitorMode(me.monitor_mode), [me.monitor_mode])
   const { vehicles: liveVehicles, link, log, cameras, videoSources, roi, deadman, missionProgress, missionTransfers, vehicleMissions, paramProgress, flightDrafts, logFetch, calibration, network, results } = useVehicles()
   // AI 緊急介入: a vehicle with an active alert gets the warn visual on the map marker and the list dot
   const guard = useGuardAlerts()

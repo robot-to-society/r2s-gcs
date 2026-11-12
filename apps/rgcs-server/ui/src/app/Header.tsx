@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Dict } from '../shared/i18n'
 import type { Me, VehicleState } from '../shared/api/types'
 import type { LinkState } from '../features/vehicles/reducer'
-import { IconClose, IconCopter, IconPlane, IconRover, IconUser, IconWarn } from '../shared/ui/icons'
+import { useMonitorMode } from '../shared/api/monitorMode'
+import { IconClose, IconCopter, IconEye, IconPlane, IconRover, IconUser, IconWarn } from '../shared/ui/icons'
 import { Nav } from './Nav'
 import { UserPopover } from './UserPopover'
 import type { View } from './view'
@@ -23,6 +24,7 @@ interface Props {
  * link is a dot only (the design has no text for it). */
 export function Header({ vehicles, link, dict, clock, me, view, onView, onLogout, onPresent }: Props) {
   const [menu, setMenu] = useState(false)
+  const monitor = useMonitorMode()
   const copters = vehicles.filter((v) => v.kind === 'copter').length
   const rovers = vehicles.filter((v) => v.kind === 'rover').length
   const planes = vehicles.filter((v) => v.kind === 'plane').length
@@ -41,6 +43,12 @@ export function Header({ vehicles, link, dict, clock, me, view, onView, onLogout
           </>
         )}
       </div>
+      {monitor && (
+        <span className="monitor-badge row" data-testid="monitor-badge" title={dict.monitorModeTitle}>
+          <IconEye size={14} />
+          {dict.monitorMode}
+        </span>
+      )}
       <div className="row num counts">
         {/* every zero count hides alike */}
         {copters > 0 && (

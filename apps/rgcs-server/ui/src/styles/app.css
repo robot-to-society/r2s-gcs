@@ -7,6 +7,8 @@
 .header { position: absolute; left: 12px; right: 12px; top: 10px; height: 52px; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 0 8px 0 18px; }
 .header .brand-row { gap: 10px; min-width: 150px; }
 .header .brand { font-size: 19px; font-weight: 600; letter-spacing: 0.02em; line-height: 1; }
+/* monitor mode: RGCS only watches (Mission Planner flies) */
+.header .monitor-badge { gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--caution-line); border-radius: 999px; background: var(--caution-tint); color: var(--caution); font-size: 13px; font-weight: 600; white-space: nowrap; flex: none; }
 .header .counts { gap: 16px; font-size: 15px; color: var(--text-2); }
 .header .counts .row { gap: 6px; }
 .header .counts .row > span { color: var(--text); }

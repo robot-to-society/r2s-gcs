@@ -18,7 +18,7 @@ function stubServer(opts: { devMode: boolean; login: { status: number; code: str
     }
     if (url === '/api/auth/login' && init?.method === 'POST') {
       if (opts.login.status === 200) {
-        return envelope(200, { success: true, data: { username: 'admin', role: 'admin', dev_mode: opts.devMode, hostname: 'pi-01' } })
+        return envelope(200, { success: true, data: { username: 'admin', role: 'admin', dev_mode: opts.devMode, hostname: 'pi-01', monitor_mode: false } })
       }
       return envelope(opts.login.status, { success: false, error: { code: opts.login.code, message: 'x' } })
     }

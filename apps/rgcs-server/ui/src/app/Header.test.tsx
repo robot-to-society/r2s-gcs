@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../shared/i18n'
 import type { VehicleState } from '../shared/api/types'
+import { setMonitorMode } from '../shared/api/monitorMode'
 import { Header } from './Header'
 
 const mk = (sysid: number, kind: VehicleState['kind'], link: VehicleState['link']): VehicleState => ({
@@ -104,5 +105,24 @@ describe('Header user menu', () => {
     rerender(<Header vehicles={[]} link="open" dict={t('ja')} clock="" me={me} view="ops" onView={onView} onLogout={() => {}} />)
     expect(screen.queryByText('メンテナンス')).toBeNull()
     expect(screen.queryByRole('button', { name: '閉じる' })).toBeNull()
+  })
+})
+
+describe('Header monitor badge', () => {
+  const me = { username: 'op', role: 'operator' as const, dev_mode: false, hostname: 'rgcs', monitor_mode: false }
+  const renderHeader = () => render(<Header vehicles={[]} link="open" dict={t('ja')} clock="" me={me} view="ops" onView={() => {}} onLogout={() => {}} />)
+  afterEach(() => act(() => setMonitorMode(false)))
+
+  it('shows the monitor badge in monitor mode', () => {
+    act(() => setMonitorMode(true))
+    renderHeader()
+    const badge = screen.getByTestId('monitor-badge')
+    expect(badge).toHaveTextContent('監視モード')
+    expect(badge).toHaveAttribute('title', t('ja').monitorModeTitle)
+  })
+
+  it('no badge in normal mode', () => {
+    renderHeader()
+    expect(screen.queryByTestId('monitor-badge')).not.toBeInTheDocument()
   })
 })

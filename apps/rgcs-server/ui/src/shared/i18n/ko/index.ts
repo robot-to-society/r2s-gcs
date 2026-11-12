@@ -31,6 +31,7 @@ import { inputFnsKo } from './inputFns'
 import { assignKo } from './assign'
 import { overlaysKo } from './overlays'
 import { fleetPanelKo } from './fleetPanel'
+import { monitorKo } from './monitor'
 
 export const koStrings: Partial<Dict> = {
   ...baseKo,
@@ -63,4 +64,5 @@ export const koStrings: Partial<Dict> = {
   ...assignKo,
   ...overlaysKo,
   ...fleetPanelKo,
+  ...monitorKo,
 }

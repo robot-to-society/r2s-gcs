@@ -22,7 +22,7 @@ class FakeSocket {
   close() {}
 }
 
-const me = { username: 'admin', role: 'admin', dev_mode: true, hostname: 'rgcs' }
+const me = { username: 'admin', role: 'admin', dev_mode: true, hostname: 'rgcs', monitor_mode: false }
 
 function envelope(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
