@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { t } from '../../shared/i18n'
 import type { VehicleState } from '../../shared/api/types'
 import { VehicleList } from './VehicleList'
@@ -86,5 +87,28 @@ describe('VehicleList follow (double-click, memory: ops map)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'A' }), { ctrlKey: true })
     expect(onToggle).toHaveBeenCalledWith(1)
     expect(onSelect).not.toHaveBeenCalled()
+  })
+})
+
+describe('VehicleList fleet row in monitor mode', () => {
+  const two = [mk(1, 'UAV-01', 'AUTO'), mk(2, 'UAV-02', 'RTL')]
+  afterEach(() => setMonitorMode(false))
+
+  it('fleet row buttons are enabled in normal mode', () => {
+    render(<VehicleList vehicles={two} selected={1} dict={t('ja')} onSelect={() => {}} onFleet={() => {}} />)
+    expect(screen.getByRole('button', { name: '全機 一時停止' })).toBeEnabled()
+  })
+
+  it('fleet row buttons are disabled in monitor mode', () => {
+    setMonitorMode(true)
+    const onFleet = vi.fn()
+    render(<VehicleList vehicles={two} selected={1} dict={t('ja')} onSelect={() => {}} onFleet={onFleet} />)
+    for (const name of ['全機 一時停止', '全機 帰還']) {
+      const b = screen.getByRole('button', { name })
+      expect(b).toBeDisabled()
+      expect(b).toHaveAttribute('title', '監視モードのため操作できません')
+      fireEvent.click(b)
+    }
+    expect(onFleet).not.toHaveBeenCalled()
   })
 })

@@ -3,6 +3,7 @@
 // each pressed button gets sending / done / failed feedback from the message log.
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LogEntry, VehicleCommand, VehicleState } from '../../shared/api/types'
+import { isMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import { requestConfirm } from './api'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -77,6 +78,12 @@ export function useCommandRunner({ entries, dict, vehicleOf, onError, deps }: Ar
     opts.onResult?.(r)
   }
   const pick = (sysid: number, command: VehicleCommand, opts: PickOpts = {}) => {
+    if (isMonitorMode()) {
+      // monitor mode: nothing is sent; the refusal is reported like a failed send
+      onError(sysid, command, dict.monitorModeHint)
+      opts.onResult?.({ kind: 'error', code: 'monitor_mode', message: dict.monitorModeHint })
+      return
+    }
     setFb((f) => press(f, sysid, command.cmd, entries, Date.now()))
     setSending((n) => n + 1)
     void runCommand(sysid, command, undefined, deps?.send, { aiProposalId: opts.aiProposalId })

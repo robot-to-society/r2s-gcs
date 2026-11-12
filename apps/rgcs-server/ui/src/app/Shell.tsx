@@ -446,7 +446,7 @@ export function Shell({ me, lang }: Props) {
             <WpGoPopover at={wpGo} vehicle={vehicles.get(wpGo.sysid)} dict={dict} onSend={runner.pick} onClose={() => setWpGo(null)} />
           )}
           {fleetPanelOpen && (
-            <FleetPanel vehicles={list.filter((v) => sel.picked.has(v.sysid))} problems={problems ?? new Map()} rows={batch.rows} dict={dict} onRun={batch.run} onClose={closeFleetPanel} onConfirmChange={setBatchConfirmOpen} />
+            <FleetPanel vehicles={list.filter((v) => sel.picked.has(v.sysid))} problems={problems ?? new Map()} rows={batch.rows} dict={dict} onRun={batch.run} onClose={closeFleetPanel} disabledReason={me.monitor_mode ? dict.monitorModeHint : undefined} onConfirmChange={setBatchConfirmOpen} />
           )}
           {fleet && (
             <FleetConfirm

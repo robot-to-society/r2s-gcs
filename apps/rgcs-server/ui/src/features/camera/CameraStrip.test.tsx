@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import type { CameraCaps, CameraState } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
 import { CameraStrip } from './CameraStrip'
@@ -83,5 +84,24 @@ describe('CameraStrip', () => {
     expect(screen.getByRole('button', { name: '録画' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'カメラ設定' }))
     expect(onSettings).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CameraStrip in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('controls disabled in monitor mode (the gear stays: settings are config only)', () => {
+    setMonitorMode(true)
+    const onCommand = vi.fn()
+    const { container } = render(<CameraStrip caps={mt11} state={state()} pending={false} onCommand={onCommand} onSettings={() => {}} dict={t('ja')} />)
+    const live = Array.from(container.querySelectorAll('button')).filter((b) => b.getAttribute('aria-label') !== t('ja').cameraSettings)
+    expect(live.length).toBeGreaterThan(0)
+    for (const b of live) {
+      expect(b).toBeDisabled()
+      expect(b).toHaveAttribute('title', '監視モードのため操作できません')
+      fireEvent.click(b)
+    }
+    expect(onCommand).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: t('ja').cameraSettings })).toBeEnabled()
   })
 })

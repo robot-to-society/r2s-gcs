@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import type { VehicleCommand, VehicleState } from '../../shared/api/types'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import { cmdLabel, type Dict } from '../../shared/i18n'
 import { IconHouse, IconLand, IconPause } from '../../shared/ui/icons'
 import type { BtnState } from '../commands'
@@ -19,6 +20,7 @@ const BUTTONS: readonly { cmd: 'pause' | 'rtl' | 'land'; icon: () => ReactElemen
 
 /** Always-visible 一時停止 / 帰還 / 着陸 (operator proposal 1); a rover has no 着陸. A lost link only marks them: a frame may still get through. */
 export function EmergencyRow({ vehicle, dict, onCommand, feedback }: Props) {
+  const monitor = useMonitorMode()
   const stale = vehicle.link === 'lost'
   const buttons = vehicle.kind === 'rover' ? BUTTONS.filter((b) => b.cmd !== 'land') : BUTTONS
   return (
@@ -26,7 +28,7 @@ export function EmergencyRow({ vehicle, dict, onCommand, feedback }: Props) {
       {buttons.map(({ cmd, icon }) => {
         const fb = feedback?.(cmd) ?? null
         return (
-          <button key={cmd} type="button" aria-label={cmdLabel(cmd, dict)} className={`emerg-btn${cmd === 'pause' ? ' primary' : ''}${stale ? ' stale' : ''}${fb ? ` ${fb}` : ''}`} onClick={() => onCommand({ cmd })}>
+          <button key={cmd} type="button" aria-label={cmdLabel(cmd, dict)} className={`emerg-btn${cmd === 'pause' ? ' primary' : ''}${stale ? ' stale' : ''}${fb ? ` ${fb}` : ''}`} disabled={monitor} title={monitor ? dict.monitorModeHint : undefined} onClick={() => onCommand({ cmd })}>
             <span aria-hidden="true">{icon()}</span>
             <span>{cmdLabel(cmd, dict)}</span>
           </button>

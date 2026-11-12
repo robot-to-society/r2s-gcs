@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { ApiError } from '../../shared/api/client'
 import type { VehicleState } from '../../shared/api/types'
 import { fleetSkipped, fleetTargets, runBatch, runFleet } from './fleet'
@@ -84,5 +85,30 @@ describe('runBatch', () => {
       { sysid: 1, ok: true, id: 10 },
       { sysid: 2, ok: true, id: 20 },
     ])
+  })
+})
+
+describe('runFleet in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('runFleet refuses every target in monitor mode', async () => {
+    setMonitorMode(true)
+    const deps = { confirm: vi.fn(), send: vi.fn() }
+    const each = vi.fn()
+    const results = await runFleet({ cmd: 'rtl' }, [1, 2], deps, each)
+    expect(results).toEqual([
+      { sysid: 1, ok: false, message: '監視モードのため操作できません' },
+      { sysid: 2, ok: false, message: '監視モードのため操作できません' },
+    ])
+    expect(each).toHaveBeenCalledTimes(2)
+    expect(deps.send).not.toHaveBeenCalled()
+    expect(deps.confirm).not.toHaveBeenCalled()
+  })
+
+  it('runFleet sends in normal mode', async () => {
+    const deps = { confirm: vi.fn(), send: vi.fn(async () => ({ id: 1 })) }
+    const results = await runFleet({ cmd: 'pause' }, [1], deps)
+    expect(results).toEqual([{ sysid: 1, ok: true }])
+    expect(deps.send).toHaveBeenCalledTimes(1)
   })
 })

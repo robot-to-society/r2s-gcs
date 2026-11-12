@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactElement, type ReactNode } from 'react'
 import type { VehicleCommand, VehicleState } from '../../shared/api/types'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import { cmdLabel, type Dict } from '../../shared/i18n'
 import {
   IconAltitude,
@@ -66,11 +67,11 @@ function label(item: CatalogItem, dict: Dict): string {
 }
 
 /** One-click mode chips (operator proposal 5); still confirm-gated like 「モード変更」. */
-function QuickModes({ modes, current, dict, onPick }: { modes: readonly string[]; current: string; dict: Dict; onPick: (c: VehicleCommand) => void }) {
+function QuickModes({ modes, current, dict, disabled, onPick }: { modes: readonly string[]; current: string; dict: Dict; disabled: boolean; onPick: (c: VehicleCommand) => void }) {
   return (
     <div className="quick-modes" role="group" aria-label={dict.quickModes}>
       {modes.map((m) => (
-        <button key={m} type="button" className={`chip${m === current ? ' on' : ''}`} aria-pressed={m === current} onClick={() => onPick({ cmd: 'set_mode', args: { mode: m } })}>
+        <button key={m} type="button" className={`chip${m === current ? ' on' : ''}`} aria-pressed={m === current} disabled={disabled} title={disabled ? dict.monitorModeHint : undefined} onClick={() => onPick({ cmd: 'set_mode', args: { mode: m } })}>
           {m}
         </button>
       ))}
@@ -96,6 +97,7 @@ function StepInput({ label, placeholder, value, onChange }: { label: string; pla
 
 /** Right-aligned 380 px sheet listing every command by group in a 2-column grid. */
 export function CommandsSheet({ vehicle, onPick, onOpen, onClose, dict, beside = false, footer, feedback, prearm = [] }: Props) {
+  const monitor = useMonitorMode()
   const [query, setQuery] = useState('')
   const modes = modesFor(vehicle)
   const [mode, setMode] = useState(vehicle.mode || modes.all[0]!)
@@ -107,7 +109,7 @@ export function CommandsSheet({ vehicle, onPick, onOpen, onClose, dict, beside =
   const shown = CATALOG.filter((i) => (i.available?.(vehicle) ?? true) && (q === '' || label(i, dict).toLowerCase().includes(q) || i.name.includes(q)))
 
   // why a button is disabled, shown under it
-  const why = (item: CatalogItem): string | null => (!item.enabled(vehicle) && item.disabledHint ? dict[item.disabledHint] : null)
+  const why = (item: CatalogItem): string | null => (monitor ? dict.monitorModeHint : !item.enabled(vehicle) && item.disabledHint ? dict[item.disabledHint] : null)
   const pick = (item: CatalogItem) => {
     if (item.opens) return onOpen(item.opens)
     if (item.param && open !== item.name) {
@@ -171,7 +173,7 @@ export function CommandsSheet({ vehicle, onPick, onOpen, onClose, dict, beside =
         </div>
       </div>
       <div className="sheet-body">
-        {q === '' && <QuickModes modes={modes.quick} current={vehicle.mode} dict={dict} onPick={onPick} />}
+        {q === '' && <QuickModes modes={modes.quick} current={vehicle.mode} dict={dict} disabled={monitor} onPick={onPick} />}
         {catalogGroups(shown).map(({ group, items }) => (
           <div key={group}>
             <div className="cmd-group-title">{dict[group === 'flight' && !flies(vehicle) ? 'groupDrive' : GROUP_LABEL[group]]}</div>
@@ -183,7 +185,7 @@ export function CommandsSheet({ vehicle, onPick, onOpen, onClose, dict, beside =
                     <button
                       type="button"
                       className={`cmd-btn${item.name === 'guided' ? ' full' : ''}${open === item.name ? ' on' : ''}${fb ? ` ${fb}` : ''}`}
-                      disabled={!item.enabled(vehicle)}
+                      disabled={monitor || !item.enabled(vehicle)}
                       aria-describedby={why(item) ? `why-${item.name}` : undefined}
                       onClick={() => pick(item)}
                     >

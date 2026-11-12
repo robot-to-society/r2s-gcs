@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import type { RoiTarget } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
 import { emptyTargets } from './schema'
@@ -33,5 +34,23 @@ describe('RoiChips', () => {
     expect(p.onStart).toHaveBeenCalledWith('roi_2')
     fireEvent.click(screen.getByRole('button', { name: '停止' }))
     expect(p.onStop).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('RoiChips in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('controls disabled in monitor mode', () => {
+    setMonitorMode(true)
+    const p = setup('roi_1')
+    const chips = Array.from(document.querySelectorAll('button.chip'))
+    expect(chips).toHaveLength(3)
+    for (const c of chips) {
+      expect(c).toBeDisabled()
+      expect(c).toHaveAttribute('title', '監視モードのため操作できません')
+      fireEvent.click(c)
+    }
+    expect(p.onStart).not.toHaveBeenCalled()
+    expect(p.onStop).not.toHaveBeenCalled()
   })
 })

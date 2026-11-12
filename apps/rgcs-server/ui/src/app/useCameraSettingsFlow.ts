@@ -1,5 +1,6 @@
 // Camera settings sheet flow: load profile + ROI on open, save in order, 地図で指定.
 import { useEffect, useRef, useState } from 'react'
+import { isMonitorMode } from '../shared/api/monitorMode'
 import type { DemEncoding } from '../features/map/terrain'
 import type { CameraProfile, CameraState, GimbalInputProfile, RoiControl, RoiTarget, VehicleState } from '../shared/api/types'
 import { getCameraProfile, putCameraProfile, sendCameraCommand } from '../features/camera/api'
@@ -88,7 +89,9 @@ function profileSteps(sysid: number, profile: CameraProfile | null, d: SheetDraf
   if (profile === null) return cameraSteps
   const { patch, commands } = videoSteps(profile, cameraState, d.video, connectionChanged)
   const patchSteps = patch === null ? [] : [() => putAndStore(sysid, patch)]
-  return [...cameraSteps, ...patchSteps, ...commands.map((c) => () => sendCameraCommand(sysid, c))]
+  // monitor mode saves the config only: no live camera command leaves
+  const liveSteps = isMonitorMode() ? [] : commands.map((c) => () => sendCameraCommand(sysid, c))
+  return [...cameraSteps, ...patchSteps, ...liveSteps]
 }
 
 function report(sysid: number, error: unknown, dict: Dict): void {

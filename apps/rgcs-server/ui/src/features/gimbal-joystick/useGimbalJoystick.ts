@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { isMonitorMode } from '../../shared/api/monitorMode'
 import type { ButtonFunction, GimbalInputProfile } from '../../shared/api/types'
 import { vehicleStore } from '../vehicles/store'
 import { GimbalLoop, TICK_MS } from './loop'
@@ -27,7 +28,8 @@ export function useGimbalJoystick(sysid: number | null, profile: GimbalInputProf
   useEffect(() => {
     if (!profile) return
     const loop = new GimbalLoop({
-      send: (m) => vehicleStore.send(m),
+      // monitor mode: no gimbal frames (the select message is read-only and stays)
+      send: (m) => (isMonitorMode() && (m.t === 'gimbal_rate' || m.t === 'input_hb') ? true : vehicleStore.send(m)),
       onButton: (fn, target) => onButtonRef.current(fn, target),
       onRelease: (fn, target) => onReleaseRef.current?.(fn, target),
       readGamepad: () => readGamepad(profile.device_id),

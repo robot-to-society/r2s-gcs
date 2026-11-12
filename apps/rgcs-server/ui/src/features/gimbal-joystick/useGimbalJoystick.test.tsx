@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import type { ClientMessage } from '../../shared/api/types'
 import { DEFAULT_PROFILE } from './profile'
 
@@ -28,5 +29,34 @@ describe('useGimbalJoystick', () => {
     act(() => setVisibility('visible'))
     expect(sent.filter((m) => m.t === 'select')).toEqual([{ t: 'select', sysid: 2 }])
     unmount()
+  })
+})
+
+describe('useGimbalJoystick gimbal frames', () => {
+  const pad = { id: 'pad', axes: [1, 1, 1, 1], buttons: [] }
+  afterEach(() => {
+    sent.length = 0
+    setMonitorMode(false)
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  function run(): void {
+    vi.useFakeTimers()
+    vi.stubGlobal('navigator', { ...navigator, getGamepads: () => [pad] })
+    const { unmount } = renderHook(() => useGimbalJoystick(1, DEFAULT_PROFILE, () => {}))
+    act(() => vi.advanceTimersByTime(300))
+    unmount()
+  }
+
+  it('sends gimbal_rate frames in normal mode', () => {
+    run()
+    expect(sent.some((m) => m.t === 'gimbal_rate')).toBe(true)
+  })
+
+  it('no gimbal_rate frames in monitor mode', () => {
+    setMonitorMode(true)
+    run()
+    expect(sent.filter((m) => m.t === 'gimbal_rate' || m.t === 'input_hb')).toEqual([])
   })
 })

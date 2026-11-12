@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import type { VehicleState } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
 import { CommandsSheet } from './CommandsSheet'
@@ -126,5 +127,23 @@ describe('CommandsSheet', () => {
     expect(screen.getByTestId('prearm')).toHaveTextContent('PreArm: Compass not calibrated')
     rerender(<CommandsSheet vehicle={v(true)} prearm={['PreArm: Compass not calibrated']} onPick={() => {}} onOpen={() => {}} onClose={() => {}} dict={t('ja')} />)
     expect(screen.queryByTestId('prearm')).toBeNull()
+  })
+})
+
+describe('CommandsSheet in monitor mode', () => {
+  beforeEach(() => setMonitorMode(true))
+  afterEach(() => setMonitorMode(false))
+
+  it('every command is disabled with the monitor hint', () => {
+    const onPick = vi.fn()
+    const { container } = render(<CommandsSheet vehicle={v(false)} onPick={onPick} onOpen={() => {}} onClose={() => {}} dict={t('ja')} />)
+    const buttons = Array.from(container.querySelectorAll('.cmd-grid button'))
+    expect(buttons.length).toBeGreaterThan(0)
+    for (const b of buttons) {
+      expect(b).toBeDisabled()
+      fireEvent.click(b)
+    }
+    expect(onPick).not.toHaveBeenCalled()
+    expect(screen.getAllByText('監視モードのため操作できません').length).toBeGreaterThan(0)
   })
 })

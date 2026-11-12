@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setMonitorMode } from '../shared/api/monitorMode'
 
 const api = vi.hoisted(() => ({ startRoi: vi.fn(), stopRoi: vi.fn() }))
 vi.mock('../features/roi/api', () => api)
@@ -37,5 +38,21 @@ describe('ROI actions (cockpit chips, joystick)', () => {
       [3, 'roi_start', false, 'roi_target_unset'],
       [3, 'roi_stop', false, 'boom'],
     ])
+  })
+})
+
+describe('ROI actions in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('start, stop and joystick actions do nothing', () => {
+    setMonitorMode(true)
+    const camera = vi.fn()
+    roiStart(2, 'roi_1')
+    roiStop(2)
+    runButtonAction(2, { kind: 'camera', cmd: { cmd: 'photo' } }, camera)
+    runButtonAction(2, { kind: 'roi_start', id: 'roi_4' }, camera)
+    expect(api.startRoi).not.toHaveBeenCalled()
+    expect(api.stopRoi).not.toHaveBeenCalled()
+    expect(camera).not.toHaveBeenCalled()
   })
 })

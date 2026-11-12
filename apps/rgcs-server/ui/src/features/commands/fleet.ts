@@ -1,6 +1,8 @@
 // Fleet commands (operator proposal 6): one command to every vehicle with a link, each with its
 // own confirm token; a refusal by one vehicle never stops the others.
+import { isMonitorMode } from '../../shared/api/monitorMode'
 import type { VehicleCommand, VehicleState } from '../../shared/api/types'
+import { monitorJa } from '../../shared/i18n/monitor'
 import type { requestConfirm } from './api'
 import { REQUIRES_CONFIRM } from './catalog'
 import { runCommand, type SendFn } from './useCommand'
@@ -8,6 +10,8 @@ import { runCommand, type SendFn } from './useCommand'
 export interface FleetDeps {
   readonly confirm: typeof requestConfirm
   readonly send: SendFn
+  /** The refusal text in monitor mode (the UI language); ja when absent. */
+  readonly monitorHint?: string
 }
 
 export interface FleetResult {
@@ -40,6 +44,8 @@ export function fleetSkipped(vehicles: readonly VehicleState[]): Skipped[] {
 }
 
 async function one(command: VehicleCommand, sysid: number, deps: FleetDeps): Promise<FleetResult> {
+  // monitor mode: refused before any confirm token or send
+  if (isMonitorMode()) return { sysid, ok: false, message: deps.monitorHint ?? monitorJa.monitorModeHint }
   try {
     const token = REQUIRES_CONFIRM.has(command.cmd) ? (await deps.confirm(sysid, command.cmd)).confirm_token : undefined
     const r = await runCommand(sysid, command, token, deps.send)

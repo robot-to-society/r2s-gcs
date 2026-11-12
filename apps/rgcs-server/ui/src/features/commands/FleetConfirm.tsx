@@ -31,7 +31,7 @@ export function FleetConfirm({ command, targets, skipped = [], dict, onClose, on
     void runFleet(
       command,
       targets.map((v) => v.sysid),
-      deps ?? { confirm: requestConfirm, send: sendCommand },
+      deps ?? { confirm: requestConfirm, send: sendCommand, monitorHint: dict.monitorModeHint },
       (r) => {
         onResult(r.sysid, r.ok, r.message)
         setStatus((m) => new Map(m ?? []).set(r.sysid, r.ok ? 'ok' : 'fail'))

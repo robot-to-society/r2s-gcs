@@ -8,6 +8,7 @@ import type { SheetDraft } from '../features/camera-settings/CameraSettingsSheet
 import type { Modal } from './modal'
 import { ApiError } from '../shared/api/client'
 import { t } from '../shared/i18n'
+import { setMonitorMode } from '../shared/api/monitorMode'
 
 const calls: string[] = []
 let stored: CameraProfile
@@ -156,6 +157,20 @@ describe('useCameraSettingsFlow', () => {
       expect(api.sendCameraCommand).toHaveBeenCalledWith(1, { cmd: 'encoding', args: { preset: 'h265_4k' } })
       expect(cameraProfileStore.get(1)).toMatchObject({ encoding_preset: 'h265_4k', ai_box_px: 150 })
       expect(results).toEqual([expect.objectContaining({ ok: true })])
+    })
+
+    it('monitor mode saves the config but sends no live camera command', async () => {
+      setMonitorMode(true)
+      try {
+        api.getCameraProfile.mockResolvedValueOnce(full)
+        const { result } = setup()
+        await waitFor(() => expect(result.current.roi).not.toBeNull())
+        await act(() => result.current.save(1, edited, state))
+        expect(calls).toEqual(['video', 'targets', 'control', 'gimbal'])
+        expect(api.sendCameraCommand).not.toHaveBeenCalled()
+      } finally {
+        setMonitorMode(false)
+      }
     })
 
     it('a connection change stores the camera PUT result and skips the commands', async () => {

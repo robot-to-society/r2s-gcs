@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import { KindIcon } from '../../shared/ui/KindIcon'
 import type { Dict } from '../../shared/i18n'
 import type { VehicleCommand, VehicleState } from '../../shared/api/types'
@@ -33,10 +34,11 @@ interface Props {
 const FLEET: readonly VehicleCommand[] = [{ cmd: 'pause' }, { cmd: 'rtl' }]
 
 function FleetRow({ dict, onFleet }: { dict: Dict; onFleet: (c: VehicleCommand) => void }) {
+  const monitor = useMonitorMode()
   return (
     <div className="fleet-row">
       {FLEET.map((c) => (
-        <button key={c.cmd} type="button" className={`btn btn-ghost btn-sm${c.cmd === 'pause' ? ' caution' : ''}`} onClick={() => onFleet(c)}>
+        <button key={c.cmd} type="button" className={`btn btn-ghost btn-sm${c.cmd === 'pause' ? ' caution' : ''}`} disabled={monitor} title={monitor ? dict.monitorModeHint : undefined} onClick={() => onFleet(c)}>
           {`${dict.fleet} ${cmdLabel(c.cmd, dict)}`}
         </button>
       ))}
