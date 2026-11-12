@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { cmdLabel, type Dict } from '../../shared/i18n'
 import { DESTRUCTIVE } from '../commands/catalog'
 import { useConfirmKeys } from '../commands/confirmKeys'
@@ -21,7 +22,7 @@ export function BatchConfirm({ plan, dict, onExecute, onCancel }: Props) {
   const title = dict.fpConfirmTitle.replace('{n}', String(count)).replace('{cmd}', cmdLabel(plan.action, dict))
   useConfirmKeys(box, count > 0 ? onExecute : null, onCancel)
   const note = plan.targets.some((t) => t.tkoffAlt)
-  return (
+  return createPortal(
     <div className="modal-backdrop">
       <div ref={box} className="g-strong confirm" role="dialog" aria-label={title}>
         <div className="h2">{title}</div>
@@ -54,6 +55,7 @@ export function BatchConfirm({ plan, dict, onExecute, onCancel }: Props) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

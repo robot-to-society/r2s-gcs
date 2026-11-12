@@ -77,6 +77,15 @@ describe('FleetPanel', () => {
     expect(plan.targets.find((x: { vehicle: VehicleState }) => x.vehicle.sysid === 2).sentMode).toBe('QLOITER')
   })
 
+  it('the confirmation renders outside the panel so it covers the screen', () => {
+    const { container } = render(<FleetPanel vehicles={[v(1, { armed: false })]} problems={none} rows={[]} dict={dict} onRun={() => {}} onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'アーム' }))
+    const panel = container.querySelector('.fleet-panel') as HTMLElement
+    const dialog = screen.getByRole('dialog')
+    expect(panel.contains(dialog)).toBe(false)
+    expect(document.body.contains(dialog)).toBe(true)
+  })
+
   it('disabledReason disables every action', () => {
     const { onClose } = setup([v(1)], { disabledReason: '監視モード' })
     for (const name of ['アーム', 'ディスアーム', '離陸', '一時停止', '着陸', '帰還', '変更']) {
