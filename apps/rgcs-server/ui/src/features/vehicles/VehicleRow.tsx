@@ -1,3 +1,4 @@
+import { useRef, type MouseEvent } from 'react'
 import type { Dict } from '../../shared/i18n'
 import { KindIcon } from '../../shared/ui/KindIcon'
 import type { VehicleState } from '../../shared/api/types'
@@ -32,7 +33,23 @@ function signalTop(v: VehicleState): string {
 /** Prototype `.vrow`: icon column, name row (dot, name, mode, following, battery), stat row. Double-click follows (memory: ops map). */
 export function VehicleRow({ vehicle: v, selected, dict, onSelect, onFollow, following = false, guard = false, onToggle, picked = false, problems = [] }: Props) {
   const hasProblem = problems.length > 0
-  const click = (e: { ctrlKey: boolean; metaKey: boolean }) => ((e.ctrlKey || e.metaKey) && onToggle ? onToggle(v.sysid) : onSelect(v.sysid))
+  // macOS turns Ctrl+left-click into a contextmenu event; some browsers then also fire a click.
+  const toggledByMenu = useRef(false)
+  const click = (e: MouseEvent) => {
+    const toggle = (e.ctrlKey || e.metaKey) && onToggle
+    if (toggle && toggledByMenu.current) {
+      toggledByMenu.current = false
+      return
+    }
+    if (toggle) onToggle(v.sysid)
+    else onSelect(v.sysid)
+  }
+  const contextMenu = (e: MouseEvent) => {
+    if (!e.ctrlKey || e.button !== 0 || !onToggle) return
+    e.preventDefault()
+    toggledByMenu.current = true
+    onToggle(v.sysid)
+  }
   return (
     <div
       className={`vrow${selected ? ' sel' : ''}${guard ? ' guard' : ''}${picked ? ' picked' : ''}${hasProblem ? ' problem' : ''}`}
@@ -41,6 +58,7 @@ export function VehicleRow({ vehicle: v, selected, dict, onSelect, onFollow, fol
       tabIndex={0}
       title={onFollow ? dict.followHint : undefined}
       onClick={click}
+      onContextMenu={contextMenu}
       onDoubleClick={() => onFollow?.(v.sysid)}
       onKeyDown={(e) => e.key === 'Enter' && onSelect(v.sysid)}
     >

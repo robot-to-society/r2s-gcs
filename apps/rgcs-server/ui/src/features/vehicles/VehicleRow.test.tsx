@@ -66,6 +66,35 @@ describe('VehicleRow', () => {
     expect(onSelect).not.toHaveBeenCalled()
   })
 
+  it('mac_ctrl_click_arrives_as_contextmenu_and_toggles_without_a_menu', () => {
+    const onSelect = vi.fn()
+    const onToggle = vi.fn()
+    render(<VehicleRow vehicle={v} selected={false} dict={t('ja')} onSelect={onSelect} onToggle={onToggle} />)
+    const r = screen.getByRole('option')
+    const shown = fireEvent.contextMenu(r, { ctrlKey: true, button: 0 })
+    expect(shown).toBe(false)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(onToggle).toHaveBeenCalledWith(4)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('a_click_after_the_ctrl_contextmenu_does_not_toggle_back', () => {
+    const onToggle = vi.fn()
+    render(<VehicleRow vehicle={v} selected={false} dict={t('ja')} onSelect={() => {}} onToggle={onToggle} />)
+    const r = screen.getByRole('option')
+    fireEvent.contextMenu(r, { ctrlKey: true, button: 0 })
+    fireEvent.click(r, { ctrlKey: true })
+    expect(onToggle).toHaveBeenCalledTimes(1)
+  })
+
+  it('a_plain_right_click_keeps_the_default_menu', () => {
+    const onToggle = vi.fn()
+    render(<VehicleRow vehicle={v} selected={false} dict={t('ja')} onSelect={() => {}} onToggle={onToggle} />)
+    const shown = fireEvent.contextMenu(screen.getByRole('option'), { button: 2 })
+    expect(shown).toBe(true)
+    expect(onToggle).not.toHaveBeenCalled()
+  })
+
   it('a_plain_click_still_selects', () => {
     const onSelect = vi.fn()
     const onToggle = vi.fn()
