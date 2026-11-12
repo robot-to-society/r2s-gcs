@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { authStore } from '../features/auth/store'
 import { CommandDock, ConfirmDialog, FleetConfirm, fleetSkipped, fleetTargets, type Skipped, localResult, useCommandRunner, type RunResult } from '../features/commands'
 import { EMPTY_PENDING, cameraErrorText, clearPending, markPending, sendCameraCommand, type PendingState } from '../features/camera'
@@ -61,7 +61,11 @@ interface Props {
 /** The signed-in application: header, stage with floating panels, footer. */
 export function Shell({ me, lang }: Props) {
   const dict = t(lang)
-  useEffect(() => setMonitorMode(me.monitor_mode), [me.monitor_mode])
+  // layout effect: set before the first paint; the cleanup keeps a finished session (logout, other server) from leaking the mode
+  useLayoutEffect(() => {
+    setMonitorMode(me.monitor_mode)
+    return () => setMonitorMode(false)
+  }, [me.monitor_mode])
   const { vehicles: liveVehicles, link, log, cameras, videoSources, roi, deadman, missionProgress, missionTransfers, vehicleMissions, paramProgress, flightDrafts, logFetch, calibration, network, results } = useVehicles()
   // AI 緊急介入: a vehicle with an active alert gets the warn visual on the map marker and the list dot
   const guard = useGuardAlerts()
