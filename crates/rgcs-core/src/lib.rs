@@ -93,6 +93,6 @@ pub use roi::{
 pub use survey_camera::{validate_survey_camera, SurveyCamera};
 pub use vehicle::{
     diff, Attitude, Battery, GeoPoint, Gps, LinkStatus, NavInfo, SysId, VehicleKind, VehicleState,
-    VehicleStateDiff, VehicleSummary,
+    VehicleStateDiff, VehicleSummary, VtolState,
 };
 pub use ws::{ClientMessage, ServerMessage, VehicleMessage, VideoSourceEntry};

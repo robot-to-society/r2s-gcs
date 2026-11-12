@@ -5,7 +5,7 @@ use mavlink::dialects::ardupilotmega::{
     GLOBAL_POSITION_INT_DATA, GPS_RAW_INT_DATA, HEARTBEAT_DATA, HOME_POSITION_DATA,
     NAV_CONTROLLER_OUTPUT_DATA, POSITION_TARGET_GLOBAL_INT_DATA, SYS_STATUS_DATA, VFR_HUD_DATA,
 };
-use rgcs_core::{Attitude, Battery, GeoPoint, Gps, NavInfo, VehicleKind, VehicleState};
+use rgcs_core::{Attitude, Battery, GeoPoint, Gps, NavInfo, VehicleKind, VehicleState, VtolState};
 
 use crate::modes::{is_vtol_type, mode_name, vehicle_kind};
 
@@ -48,8 +48,22 @@ pub fn apply_attitude(state: &VehicleState, a: &ATTITUDE_DATA) -> VehicleState {
 /// ArduCopter reports MC as well: only a plane that hovers counts.
 pub fn apply_extended_sys_state(state: &VehicleState, d: &EXTENDED_SYS_STATE_DATA) -> VehicleState {
     VehicleState {
+        vtol_state: regime(state.kind, d.vtol_state),
         vtol: state.kind == VehicleKind::Plane && d.vtol_state != MavVtolState::MAV_VTOL_STATE_UNDEFINED,
         ..state.clone()
+    }
+}
+
+/// A plane's flight regime; UNDEFINED is a plain plane, which always flies fixed wing.
+fn regime(kind: VehicleKind, s: MavVtolState) -> VtolState {
+    if kind != VehicleKind::Plane {
+        return VtolState::Unknown;
+    }
+    match s {
+        MavVtolState::MAV_VTOL_STATE_MC => VtolState::Mc,
+        MavVtolState::MAV_VTOL_STATE_TRANSITION_TO_FW => VtolState::ToFw,
+        MavVtolState::MAV_VTOL_STATE_TRANSITION_TO_MC => VtolState::ToMc,
+        MavVtolState::MAV_VTOL_STATE_FW | MavVtolState::MAV_VTOL_STATE_UNDEFINED => VtolState::Fw,
     }
 }
 
@@ -58,6 +72,11 @@ pub fn apply_heartbeat(state: &VehicleState, hb: &HEARTBEAT_DATA) -> VehicleStat
     VehicleState {
         kind,
         vtol: kind == VehicleKind::Plane && (state.vtol || is_vtol_type(hb.mavtype)),
+        vtol_state: if kind == VehicleKind::Plane {
+            state.vtol_state
+        } else {
+            VtolState::Unknown
+        },
         mode: mode_name(kind, hb.custom_mode),
         armed: hb.base_mode.contains(MavModeFlag::MAV_MODE_FLAG_SAFETY_ARMED),
         ..state.clone()
@@ -166,7 +185,7 @@ mod tests {
         GpsFixType, MavAutopilot, MavType, PositionTargetTypemask, HOME_POSITION_DATA,
         NAV_CONTROLLER_OUTPUT_DATA, POSITION_TARGET_GLOBAL_INT_DATA,
     };
-    use rgcs_core::{GeoPoint, NavInfo};
+    use rgcs_core::{GeoPoint, NavInfo, VtolState};
 
     #[test]
     fn cog_from_velocity() {
@@ -296,6 +315,49 @@ mod tests {
         assert!(fw.vtol, "flying as a plane is still a VTOL");
         let plain = apply(&qp, &extended(MavVtolState::MAV_VTOL_STATE_UNDEFINED)).unwrap();
         assert!(!plain.vtol);
+    }
+
+    #[test]
+    fn extended_sys_state_sets_a_planes_regime() {
+        let plane = VehicleState {
+            kind: rgcs_core::VehicleKind::Plane,
+            ..base()
+        };
+        let regime = |s| apply(&plane, &extended(s)).unwrap();
+        assert_eq!(regime(MavVtolState::MAV_VTOL_STATE_MC).vtol_state, VtolState::Mc);
+        assert_eq!(regime(MavVtolState::MAV_VTOL_STATE_FW).vtol_state, VtolState::Fw);
+        assert_eq!(
+            regime(MavVtolState::MAV_VTOL_STATE_TRANSITION_TO_FW).vtol_state,
+            VtolState::ToFw
+        );
+        assert_eq!(
+            regime(MavVtolState::MAV_VTOL_STATE_TRANSITION_TO_MC).vtol_state,
+            VtolState::ToMc
+        );
+        let plain = regime(MavVtolState::MAV_VTOL_STATE_UNDEFINED);
+        assert_eq!(plain.vtol_state, VtolState::Fw, "a plain plane flies fixed wing");
+        assert!(!plain.vtol);
+    }
+
+    #[test]
+    fn a_copter_never_gets_a_regime() {
+        let copter = VehicleState {
+            kind: rgcs_core::VehicleKind::Copter,
+            ..base()
+        };
+        let s = apply(&copter, &extended(MavVtolState::MAV_VTOL_STATE_MC)).unwrap();
+        assert_eq!(s.vtol_state, VtolState::Unknown);
+    }
+
+    #[test]
+    fn a_heartbeat_that_is_not_a_plane_clears_the_regime() {
+        let plane = VehicleState {
+            kind: rgcs_core::VehicleKind::Plane,
+            vtol_state: VtolState::Mc,
+            ..base()
+        };
+        let s = apply(&plane, &plane_heartbeat(MavType::MAV_TYPE_QUADROTOR)).unwrap();
+        assert_eq!(s.vtol_state, VtolState::Unknown);
     }
 
     #[test]

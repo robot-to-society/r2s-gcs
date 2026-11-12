@@ -365,12 +365,8 @@ mod tests {
             diff(&base(), &next).expect("changed").vtol_state,
             Some(VtolState::Mc)
         );
-        assert_eq!(
-            VehicleStateDiff::full(&next).vtol_state,
-            Some(VtolState::Mc)
-        );
-        let back: VehicleState =
-            serde_json::from_str(&serde_json::to_string(&base()).unwrap()).unwrap();
+        assert_eq!(VehicleStateDiff::full(&next).vtol_state, Some(VtolState::Mc));
+        let back: VehicleState = serde_json::from_str(&serde_json::to_string(&base()).unwrap()).unwrap();
         assert_eq!(back.vtol_state, VtolState::Unknown);
     }
 
