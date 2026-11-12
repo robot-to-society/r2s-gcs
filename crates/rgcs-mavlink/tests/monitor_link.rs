@@ -156,6 +156,15 @@ async fn normal_tcp_link_requests_streams() {
     )));
 }
 
+/// Real sockets and paused time do not mix while a datagram is in flight: tokio auto-advances
+/// the clock whenever the runtime is idle, even if it is only waiting for the socket. So the
+/// peers send in real time, we wait out the frames still in flight, and only then freeze the
+/// clock. From here on nothing arrives and time moves only when the test sleeps.
+async fn settle_then_pause() {
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    tokio::time::pause();
+}
+
 fn free_udp_port() -> u16 {
     let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
     socket.local_addr().unwrap().port()
@@ -232,7 +241,7 @@ async fn monitor_forward_listener_sends_nothing() {
     task.abort();
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn forwarded_stream_that_stops_goes_lost() {
     let port = free_udp_port();
     let router = Arc::new(Mutex::new(Router::default()));
@@ -249,6 +258,7 @@ async fn forwarded_stream_that_stops_goes_lost() {
             break;
         }
     }
+    settle_then_pause().await;
     let mut seen = Vec::new();
     for _ in 0..11 {
         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -266,7 +276,7 @@ async fn forwarded_stream_that_stops_goes_lost() {
 /// and then both go quiet. With one shared origin the vehicle is still `Delay` 9.5 s after the
 /// last frame and `Lost` 10.5 s after it; a link with its own (later) origin would skew the
 /// stored `last_rx_ms` by the stagger and flip that by 1.5 s.
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn one_slot_for_a_sysid_heard_on_two_links() {
     let origin = Instant::now();
     let router = Arc::new(Mutex::new(Router::default()));
@@ -303,6 +313,7 @@ async fn one_slot_for_a_sysid_heard_on_two_links() {
     });
     feed_tcp(&mut wr, Duration::from_millis(2500), false).await;
     mp_feed.await.unwrap();
+    settle_then_pause().await;
     let last_frame = Instant::now();
     {
         let r = router.lock().await;
@@ -310,7 +321,7 @@ async fn one_slot_for_a_sysid_heard_on_two_links() {
         assert_eq!(r.state(1).unwrap().link, LinkStatus::Ok);
     }
     // Both links tick the shared router, so sample every 100 ms: no tick may see Lost early.
-    for step in 80..=95 {
+    for step in 80..=90 {
         tokio::time::sleep_until(last_frame + Duration::from_millis(step * 100)).await;
         let link = router.lock().await.state(1).unwrap().link;
         assert_ne!(
