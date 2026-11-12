@@ -3,7 +3,7 @@ import { ApiError } from '../../shared/api/client'
 import type { Me } from '../../shared/api/types'
 import { AuthStore } from './store'
 
-const me: Me = { username: 'admin', role: 'admin', dev_mode: true, hostname: 'rgcs' }
+const me: Me = { username: 'admin', role: 'admin', dev_mode: true, hostname: 'rgcs', monitor_mode: false }
 
 function storeWith(api: (path: string, init?: unknown) => Promise<unknown>): AuthStore {
   return new AuthStore(api as never)

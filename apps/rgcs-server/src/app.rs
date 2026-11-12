@@ -25,8 +25,8 @@ use crate::video::VideoHub;
 use crate::{
     api, assignment_api, auth, branding, calib_api, camera_api, commands, export_api, flight_api,
     geofence_api, guided, input_api, inspector_api, logbook_api, logs_api, messages_api, mission_api,
-    network_api, overlay_api, param_api, param_pick, plugin_api, present_api, roi_api, survey_camera_api,
-    video_api, ws,
+    monitor, network_api, overlay_api, param_api, param_pick, plugin_api, present_api, roi_api,
+    survey_camera_api, video_api, ws,
 };
 use axum::extract::DefaultBodyLimit;
 use axum::routing::delete;
@@ -666,6 +666,7 @@ pub fn build_with_ui(state: AppState, ui: UiSource) -> AxumRouter {
                 .delete(branding::delete_logo)
                 .layer(DefaultBodyLimit::max(branding::MAX_LOGO_BYTES + 1024)),
         )
+        .layer(middleware::from_fn_with_state(state.clone(), monitor::guard))
         .layer(middleware::from_fn(auth::csrf_guard));
     let present = AxumRouter::new()
         .route("/config", get(present_api::config))

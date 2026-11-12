@@ -319,7 +319,7 @@ impl MissionHub {
         })
     }
 
-    fn remember(&self, sysid: SysId, mission: &Mission) {
+    pub fn remember(&self, sysid: SysId, mission: &Mission) {
         if let Ok(mut k) = self.known.lock() {
             k.insert(
                 sysid,

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { t } from '../shared/i18n'
 import { UserPopover } from './UserPopover'
 
-const me = { username: 'admin', role: 'admin' as const, dev_mode: true, hostname: 'rgcs' }
+const me = { username: 'admin', role: 'admin' as const, dev_mode: true, hostname: 'rgcs', monitor_mode: false }
 
 describe('UserPopover', () => {
   it('shows the user, role, audit note and a logout button', () => {

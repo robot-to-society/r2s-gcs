@@ -50,6 +50,7 @@ pub mod message_log;
 pub mod messages_api;
 pub mod mission_api;
 pub mod missions;
+pub mod monitor;
 pub mod network;
 pub mod network_api;
 pub mod other_guard;

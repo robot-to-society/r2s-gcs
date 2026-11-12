@@ -11,7 +11,7 @@
   { "success": true,  "data": { … } }
   { "success": false, "error": { "code": "unsupported_capability", "message": "…", "details": { … } } }
   ```
-- エラーコード(抜粋): `unauthorized`(401)/ `locked`(429)/ `validation`(422)/ `not_found`(404)/ `confirm_required`(409)/ `unsupported_capability`(409)/ カメラの拒否 `rgb_only` / `thermal_only` / `stream_unknown` / `no_detection` / `clock_sync_off` / `camera_rejected`(409、§2.3)/ `camera_disconnected`(503)/ `link_lost`(503)/ `rate_limited`(429)/ `internal`(500)。
+- エラーコード(抜粋): `unauthorized`(401)/ `locked`(429)/ `validation`(422)/ `not_found`(404)/ `confirm_required`(409)/ `unsupported_capability`(409)/ カメラの拒否 `rgb_only` / `thermal_only` / `stream_unknown` / `no_detection` / `clock_sync_off` / `camera_rejected`(409、§2.3)/ `camera_disconnected`(503)/ `link_lost`(503)/ `rate_limited`(429)/ `monitor_mode`(403、監視モードで機体へ書き込む API を呼んだ。メッセージ「監視モードのため操作できません」、70 §9)/ `internal`(500)。
 - 認証: `POST /api/auth/login` が `HttpOnly; SameSite=Strict; Secure(https 時)` のセッションクッキーを発行。`/api/*`(login 以外)と `/ws` はセッション必須。CSRF はクッキー + `X-Requested-With` ヘッダ必須 + SameSite で防ぐ。
 - 操作者 = セッションの `username`。送信系 API は全て `audit_log` に記録。
 - レート制限: 機体コマンド 10 req/s/セッション、カメラコマンド 20 req/s、ログイン 5 回失敗で 60 s ロック。
@@ -21,10 +21,25 @@
 ### 2.1 認証
 | メソッド | パス | 本文 / 応答 |
 |---|---|---|
-| GET | `/api/health` | → `{status, hostname, version, dev_mode}`(未認証で可。ログイン画面の「開発用」バッジ用) |
-| POST | `/api/auth/login` | `{username, password}` → `{username, role, dev_mode, hostname}`(5 回失敗で `429 locked`) |
+| GET | `/api/health` | → `{status, hostname, version, build, dev_mode, monitor_mode}`(未認証で可。ログイン画面の「開発用」バッジ用) |
+| POST | `/api/auth/login` | `{username, password}` → `{username, role, dev_mode, hostname, monitor_mode}`(5 回失敗で `429 locked`) |
 | POST | `/api/auth/logout` | — |
-| GET | `/api/auth/me` | → `{username, role, dev_mode, hostname}` |
+| GET | `/api/auth/me` | → `{username, role, dev_mode, hostname, monitor_mode}` |
+
+### 2.1.1 監視モードで拒否する API(`[monitor] enabled = true`、70 §9)
+
+セッションがあれば `403 monitor_mode` と監査行(`result = rejected`、`reason = monitor_mode`、`command = "<METHOD> <ルートテンプレート>"`)を返し、セッションがなければ従来どおり `401 unauthorized`(監査なし)。`/api/vehicles/{sysid}` 配下:
+
+| メソッド | ルート |
+|---|---|
+| POST | `/confirm` / `/command` / `/guided` / `/mission/upload` |
+| GET, PUT | `/mission` / `/fence` / `/rally` |
+| PUT | `/params` |
+| POST | `/params/refresh` / `/calibration` / `/calibration/next` / `/calibration/cancel` / `/calibration/finish` / `/motor-test` |
+| GET | `/logs/fc` |
+| POST | `/logs/fetch` / `/camera/command` / `/roi/start` / `/roi/stop` |
+
+機体に問い合わせる読み取りはキャッシュだけで即答する: `GET …/params/pick`(未取得は `missing`)、`GET …/fence/params`(未取得は空)、`/missions/validate` のフェンス確認、`GET …/mission/known` は常に `null`。割り当て・保存ミッション・飛行日誌・メッセージ ack・設定・カメラプロファイル PUT などローカルだけの操作は通常どおり。
 
 ### 2.2 機体
 | メソッド | パス | 本文 / 応答 |

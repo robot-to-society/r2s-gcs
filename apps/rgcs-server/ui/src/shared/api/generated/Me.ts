@@ -4,4 +4,8 @@ import type { Role } from "./Role";
 /**
  * `GET /api/auth/me` and the login reply; exported to TypeScript as `Me`.
  */
-export type Me = { username: string, role: Role, dev_mode: boolean, hostname: string, };
+export type Me = { username: string, role: Role, dev_mode: boolean, hostname: string, 
+/**
+ * Listen-only mode: the UI hides or disables every vehicle control.
+ */
+monitor_mode: boolean, };

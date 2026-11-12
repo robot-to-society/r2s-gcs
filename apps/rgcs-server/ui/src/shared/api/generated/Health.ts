@@ -8,4 +8,8 @@ build: string,
 /**
  * True while the seeded admin/admin account works; the login screen shows a badge.
  */
-dev_mode: boolean, };
+dev_mode: boolean, 
+/**
+ * Listen-only mode: every vehicle write is refused with 403 `monitor_mode`.
+ */
+monitor_mode: boolean, };

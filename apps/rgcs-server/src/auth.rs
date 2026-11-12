@@ -31,6 +31,8 @@ pub struct Me {
     pub role: rgcs_core::operator::Role,
     pub dev_mode: bool,
     pub hostname: String,
+    /// Listen-only mode: the UI hides or disables every vehicle control.
+    pub monitor_mode: bool,
 }
 
 /// An admin session: `AuthUser` plus the role check (403 otherwise).
@@ -144,6 +146,7 @@ pub async fn login(State(app): State<AppState>, jar: CookieJar, Json(body): Json
         role: user.role,
         dev_mode: app.dev_mode(),
         hostname: app.hostname.clone(),
+        monitor_mode: app.monitor_mode,
     };
     (jar.add(session_cookie(token, app.secure_cookies)), ok(me)).into_response()
 }
@@ -162,6 +165,7 @@ pub async fn me(State(app): State<AppState>, AuthUser(op): AuthUser) -> Response
         role: op.role,
         dev_mode: op.dev_mode,
         hostname: app.hostname.clone(),
+        monitor_mode: app.monitor_mode,
     })
 }
 

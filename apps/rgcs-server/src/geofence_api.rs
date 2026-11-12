@@ -166,7 +166,7 @@ pub async fn get_fence_params(
 ) -> Response {
     let known = |p: &FenceParams| p.enabled.is_some() && p.alt_max.is_some() && p.alt_max_on.is_some();
     let mut p = fence_params(&app, sysid);
-    if !known(&p) {
+    if !known(&p) && !app.monitor_mode {
         for name in FENCE_PARAMS {
             let _ = app.outgoing.try_send(rgcs_mavlink::Outgoing {
                 message: rgcs_mavlink::encode_param_request_read(sysid, name),

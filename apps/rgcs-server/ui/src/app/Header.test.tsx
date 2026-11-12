@@ -33,7 +33,7 @@ describe('Header', () => {
         link="open"
         dict={t('en')}
         clock="2026/10/16 (Thu) 12:00"
-        me={{ username: 'op', role: 'operator', dev_mode: false, hostname: 'rgcs' }}
+        me={{ username: 'op', role: 'operator', dev_mode: false, hostname: 'rgcs', monitor_mode: false }}
         view="ops"
         onView={() => {}}
         onLogout={() => {}}
@@ -52,7 +52,7 @@ describe('Header', () => {
 
   it('counts planes / QuadPlanes once there are any', () => {
     render(
-      <Header vehicles={[mk(1, 'plane', 'ok'), mk(2, 'plane', 'ok'), mk(3, 'copter', 'ok')]} link="open" dict={t('en')} clock="" me={{ username: 'op', role: 'operator', dev_mode: false, hostname: 'rgcs' }} view="ops" onView={() => {}} onLogout={() => {}} />,
+      <Header vehicles={[mk(1, 'plane', 'ok'), mk(2, 'plane', 'ok'), mk(3, 'copter', 'ok')]} link="open" dict={t('en')} clock="" me={{ username: 'op', role: 'operator', dev_mode: false, hostname: 'rgcs', monitor_mode: false }} view="ops" onView={() => {}} onLogout={() => {}} />,
     )
     expect(screen.getByTitle('Fixed-wing & VTOL')).toHaveTextContent('2')
     expect(screen.getByTitle('Multicopters')).toHaveTextContent('1')
@@ -68,7 +68,7 @@ describe('Header', () => {
         link="closed"
         dict={t('ja')}
         clock=""
-        me={{ username: 'op', role: 'operator', dev_mode: false, hostname: 'rgcs' }}
+        me={{ username: 'op', role: 'operator', dev_mode: false, hostname: 'rgcs', monitor_mode: false }}
         view="ops"
         onView={() => {}}
         onLogout={() => {}}
@@ -79,7 +79,7 @@ describe('Header', () => {
 })
 
 describe('Header user menu', () => {
-  const me = { username: 'admin', role: 'admin' as const, dev_mode: true, hostname: 'rgcs' }
+  const me = { username: 'admin', role: 'admin' as const, dev_mode: true, hostname: 'rgcs', monitor_mode: false }
 
   it('toggles the popover from the username and logs out through it', () => {
     const onLogout = vi.fn()
@@ -96,7 +96,7 @@ describe('Header user menu', () => {
   })
   it('maintenance_shows_its_label_and_a_close_button_back_to_the_map', () => {
     const onView = vi.fn()
-    const me = { username: 'op', role: 'operator' as const, dev_mode: false, hostname: 'rgcs' }
+    const me = { username: 'op', role: 'operator' as const, dev_mode: false, hostname: 'rgcs', monitor_mode: false }
     const { rerender } = render(<Header vehicles={[]} link="open" dict={t('ja')} clock="" me={me} view="maint" onView={onView} onLogout={() => {}} />)
     expect(screen.getByText('メンテナンス')).toHaveClass('t2')
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }))

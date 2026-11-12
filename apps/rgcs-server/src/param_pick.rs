@@ -78,7 +78,7 @@ pub async fn pick(
         );
     };
     let mut got = read(&app, sysid, &names);
-    if got.missing.is_empty() {
+    if got.missing.is_empty() || app.monitor_mode {
         return ok(got);
     }
     for name in &got.missing {

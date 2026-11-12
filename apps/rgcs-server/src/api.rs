@@ -48,6 +48,8 @@ pub struct Health {
     pub build: &'static str,
     /// True while the seeded admin/admin account works; the login screen shows a badge.
     pub dev_mode: bool,
+    /// Listen-only mode: every vehicle write is refused with 403 `monitor_mode`.
+    pub monitor_mode: bool,
 }
 
 pub async fn health(State(app): State<AppState>) -> Response {
@@ -57,6 +59,7 @@ pub async fn health(State(app): State<AppState>) -> Response {
         version: env!("CARGO_PKG_VERSION"),
         build: crate::BUILD,
         dev_mode: app.dev_mode(),
+        monitor_mode: app.monitor_mode,
     })
 }
 

@@ -54,6 +54,9 @@ pub fn fence_from_cache(app: &AppState, sysid: SysId) -> FenceInfo {
 
 /// Asks the vehicle for the fence parameters we do not have yet (answers land in the cache).
 pub fn request_missing_fence_params(app: &AppState, sysid: SysId, info: &FenceInfo) {
+    if app.monitor_mode {
+        return;
+    }
     if info.enabled.is_some() && info.alt_max.is_some() && info.radius.is_some() {
         return;
     }
@@ -69,7 +72,7 @@ pub fn request_missing_fence_params(app: &AppState, sysid: SysId, info: &FenceIn
 pub async fn await_fence(app: &AppState, sysid: SysId) -> FenceInfo {
     let known = |f: &FenceInfo| f.enabled.is_some() && f.alt_max.is_some() && f.radius.is_some();
     let mut fence = fence_from_cache(app, sysid);
-    if known(&fence) {
+    if known(&fence) || app.monitor_mode {
         return fence;
     }
     request_missing_fence_params(app, sysid, &fence);
@@ -89,7 +92,8 @@ pub async fn get_known(
     AuthUser(_op): AuthUser,
     Path(sysid): Path<SysId>,
 ) -> Response {
-    ok(app.missions.known(sysid))
+    // Monitor mode never draws a mission left over from an earlier normal-mode run.
+    ok((!app.monitor_mode).then(|| app.missions.known(sysid)).flatten())
 }
 
 pub(crate) async fn vehicle_for_write(app: &AppState, sysid: SysId) -> Result<VehicleState, Box<Response>> {

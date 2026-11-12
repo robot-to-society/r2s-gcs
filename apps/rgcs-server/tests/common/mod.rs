@@ -55,6 +55,19 @@ pub async fn spawn_app_recording() -> (
     (app, state, rec_rx, out)
 }
 
+/// Monitor-mode app (`with_monitor_mode(true)` applied last) with both recording receivers.
+pub async fn spawn_app_monitor() -> (
+    AxumRouter,
+    AppState,
+    mpsc::UnboundedReceiver<rgcs_core::VehicleCommand>,
+    mpsc::Receiver<Outgoing>,
+) {
+    let (rec_tx, rec_rx) = mpsc::unbounded_channel();
+    let (_app, state, out) = spawn_app_inner(None, Some(rec_tx)).await;
+    let state = state.with_monitor_mode(true);
+    (app::build(state.clone(), None), state, rec_rx, out)
+}
+
 /// `spawn_app` plus an MT11 simulator the camera manager connects to instead of the profile host.
 pub async fn spawn_app_with_sim() -> (AxumRouter, AppState, SimServer) {
     let sim = SimServer::start().await;
