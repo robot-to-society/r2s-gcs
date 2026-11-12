@@ -45,6 +45,8 @@ export interface UseSelection {
 export function useSelection(exists: (sysid: number) => boolean): UseSelection {
   const [raw, setRaw] = useState<Selection>(EMPTY_SELECTION)
   const sel = prune(raw, exists)
+  // Commit the pruned value so a vehicle that reappears later does not silently rejoin (prune returns `raw` itself when unchanged, so no loop).
+  if (sel !== raw) setRaw(sel)
   const setSelected = useCallback((sysid: number | null) => setRaw(single(sysid)), [])
   const toggleSelected = useCallback((sysid: number) => setRaw((s) => toggle(prune(s, exists), sysid)), [exists])
   const collapseSelection = useCallback(() => setRaw((s) => collapse(prune(s, exists))), [exists])
