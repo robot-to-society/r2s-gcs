@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { VehicleState } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { GuidedModal } from './GuidedModal'
 
 const v: VehicleState = {
@@ -46,5 +47,27 @@ describe('GuidedModal', () => {
     expect(command).toHaveBeenCalledWith(1, { cmd: 'set_mode', args: { mode: 'GUIDED' } })
     expect(confirm).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: '確認して移動開始' })).not.toBeInTheDocument()
+  })
+})
+
+describe('GuidedModal in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+  it('disables 移動開始 with the hint and posts nothing', () => {
+    setMonitorMode(true)
+    const send = vi.fn()
+    const confirm = vi.fn()
+    const command = vi.fn()
+    render(<GuidedModal {...base} target={{ lat: 36.1, lon: 139.2 }} deps={{ send, confirm, command, mode: () => 'GUIDED', waitFor: async (p) => p() }} />)
+    const btn = screen.getByRole('button', { name: '移動開始' })
+    expect(btn).toBeDisabled()
+    expect(btn).toHaveAttribute('title', t('ja').monitorModeHint)
+    fireEvent.click(btn)
+    expect(send).not.toHaveBeenCalled()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(command).not.toHaveBeenCalled()
+  })
+  it('keeps 移動開始 enabled in normal mode', () => {
+    render(<GuidedModal {...base} target={{ lat: 36.1, lon: 139.2 }} />)
+    expect(screen.getByRole('button', { name: '移動開始' })).toBeEnabled()
   })
 })

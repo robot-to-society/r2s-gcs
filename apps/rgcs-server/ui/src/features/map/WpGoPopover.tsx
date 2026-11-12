@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { VehicleCommand, VehicleState } from '../../shared/api/types'
+import { isMonitorMode, useMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import { popoverPlacement, wpGoCommand, type WaypointPick } from './wpGo'
 
@@ -25,6 +26,7 @@ function usePlacement(at: WaypointPick, box: RefObject<HTMLDivElement | null>) {
 }
 
 export function WpGoPopover({ at, vehicle, dict, onSend, onClose }: Props) {
+  const monitor = useMonitorMode()
   const box = useRef<HTMLDivElement>(null)
   const pos = usePlacement(at, box)
   const close = useRef(onClose)
@@ -42,6 +44,7 @@ export function WpGoPopover({ at, vehicle, dict, onSend, onClose }: Props) {
   const title = dict.wpGoTitle.replace('{n}', String(at.n))
   const lost = vehicle === undefined || vehicle.link === 'lost'
   const send = () => {
+    if (isMonitorMode()) return
     onSend(at.sysid, wpGoCommand(at.n))
     onClose()
   }
@@ -55,7 +58,7 @@ export function WpGoPopover({ at, vehicle, dict, onSend, onClose }: Props) {
         <button type="button" className="btn btn-ghost" onClick={onClose}>
           {dict.cancel}
         </button>
-        <button type="button" className="btn btn-primary" disabled={lost} onClick={send}>
+        <button type="button" className="btn btn-primary" disabled={lost || monitor} title={monitor ? dict.monitorModeHint : undefined} onClick={send}>
           {dict.wpGoSend}
         </button>
       </div>

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { MapContextMenu } from './MapContextMenu'
 
 const at = { lat: 35.489883, lon: 138.48829, x: 300, y: 200 }
@@ -26,5 +27,23 @@ describe('MapContextMenu', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' })
     fireEvent.pointerDown(document.body)
     expect(onClose).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('MapContextMenu in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+  it('disables the guided item with the hint and posts nothing', () => {
+    setMonitorMode(true)
+    const onGuided = vi.fn()
+    render(<MapContextMenu at={at} vehicleName="UAV-01" dict={t('ja')} onGuided={onGuided} onClose={() => {}} />)
+    const item = screen.getByRole('menuitem', { name: /ここへ Guided 移動/ })
+    expect(item).toBeDisabled()
+    expect(item).toHaveAttribute('title', t('ja').monitorModeHint)
+    fireEvent.click(item)
+    expect(onGuided).not.toHaveBeenCalled()
+  })
+  it('stays enabled in normal mode', () => {
+    render(<MapContextMenu at={at} vehicleName="UAV-01" dict={t('ja')} onGuided={() => {}} onClose={() => {}} />)
+    expect(screen.getByRole('menuitem', { name: /ここへ Guided 移動/ })).toBeEnabled()
   })
 })

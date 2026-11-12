@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { VehicleState } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { WpGoPopover } from './WpGoPopover'
 import { popoverPlacement, wpGoCommand } from './wpGo'
 
@@ -91,5 +92,23 @@ describe('popoverPlacement', () => {
   it('opens above the anchor when there is no room below, never off the top', () => {
     expect(popoverPlacement({ x: 500, y: 750 }, size, view).top).toBe(640)
     expect(popoverPlacement({ x: 500, y: 50 }, { w: 200, h: 900 }, view).top).toBe(8)
+  })
+})
+
+describe('WpGoPopover in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+  it('disables 送信 with the hint and sends nothing', () => {
+    setMonitorMode(true)
+    const onSend = vi.fn()
+    render(<WpGoPopover at={at} vehicle={vehicle('AUTO')} dict={t('ja')} onSend={onSend} onClose={() => {}} />)
+    const btn = screen.getByRole('button', { name: '送信' })
+    expect(btn).toBeDisabled()
+    expect(btn).toHaveAttribute('title', t('ja').monitorModeHint)
+    fireEvent.click(btn)
+    expect(onSend).not.toHaveBeenCalled()
+  })
+  it('keeps 送信 enabled in normal mode', () => {
+    render(<WpGoPopover at={at} vehicle={vehicle('AUTO')} dict={t('ja')} onSend={() => {}} onClose={() => {}} />)
+    expect(screen.getByRole('button', { name: '送信' })).toBeEnabled()
   })
 })

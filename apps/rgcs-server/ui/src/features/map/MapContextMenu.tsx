@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { isMonitorMode, useMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import type { LatLon } from './store'
 
@@ -20,6 +21,7 @@ interface Props {
 /** Right-click on the operations map (operator proposal 8): send the selected vehicle here. */
 export function MapContextMenu({ at, vehicleName, dict, onGuided, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null)
+  const monitor = useMonitorMode()
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
@@ -38,8 +40,10 @@ export function MapContextMenu({ at, vehicleName, dict, onGuided, onClose }: Pro
       <button
         type="button"
         role="menuitem"
-        disabled={vehicleName === null}
+        disabled={vehicleName === null || monitor}
+        title={monitor ? dict.monitorModeHint : undefined}
         onClick={() => {
+          if (isMonitorMode()) return
           onGuided({ lat: at.lat, lon: at.lon })
           onClose()
         }}

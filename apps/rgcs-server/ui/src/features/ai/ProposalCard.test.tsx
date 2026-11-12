@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import type { ChatItem, ProposalState } from './chat'
 import { proposal } from './fixtures'
 import { ProposalCard } from './ProposalCard'
@@ -71,6 +72,24 @@ describe('ProposalCard', () => {
   it('a failed proposal shows the error and can be tried again', () => {
     setup(item('failed', { error: 'リンク断' }))
     expect(screen.getByText('リンク断')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '実行' })).toBeEnabled()
+  })
+})
+
+describe('ProposalCard in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+  it('disables 実行 with the hint, keeps 却下, and executes nothing', () => {
+    setMonitorMode(true)
+    const { onExecute } = setup(item())
+    const btn = screen.getByRole('button', { name: '実行' })
+    expect(btn).toBeDisabled()
+    expect(btn).toHaveAttribute('title', dict.monitorModeHint)
+    expect(screen.getByRole('button', { name: '却下' })).toBeEnabled()
+    fireEvent.click(btn)
+    expect(onExecute).not.toHaveBeenCalled()
+  })
+  it('keeps 実行 enabled in normal mode', () => {
+    setup(item())
     expect(screen.getByRole('button', { name: '実行' })).toBeEnabled()
   })
 })

@@ -1,5 +1,6 @@
 // A command the AI proposed: labelled 「AI の提案」, sent only by the operator's 実行.
 import type { AiProposal } from '../../shared/api/types'
+import { isMonitorMode, useMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import { IconSparkles } from '../../shared/ui/icons'
 import { DESTRUCTIVE } from '../commands/catalog'
@@ -29,6 +30,7 @@ export function ProposalCard({ item, dict, onExecute, onDismiss, now }: Props) {
   const p = item.proposal
   const settled = settledText(item, dict, now)
   const sending = item.state === 'sending'
+  const monitor = useMonitorMode()
   return (
     <div className="inset ai-proposal">
       <div className="row ai-proposal-h">
@@ -48,7 +50,7 @@ export function ProposalCard({ item, dict, onExecute, onDismiss, now }: Props) {
           <button type="button" className="btn btn-ghost" disabled={sending} onClick={() => onDismiss(item.id)}>
             {dict.aiDismiss}
           </button>
-          <button type="button" className={`btn ${DESTRUCTIVE.has(p.command.cmd) ? 'btn-danger' : 'btn-primary'}`} disabled={sending} onClick={() => onExecute(p)}>
+          <button type="button" className={`btn ${DESTRUCTIVE.has(p.command.cmd) ? 'btn-danger' : 'btn-primary'}`} disabled={sending || monitor} title={monitor ? dict.monitorModeHint : undefined} onClick={() => !isMonitorMode() && onExecute(p)}>
             {dict.aiExecute}
           </button>
         </div>

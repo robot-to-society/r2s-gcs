@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { VehicleState } from '../../shared/api/types'
+import { isMonitorMode, useMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import { requestConfirm, sendCommand } from '../commands/api'
 import type { LatLon } from '../map/store'
@@ -38,13 +39,14 @@ export function GuidedModal({ vehicle, target, onPickTarget, onClose, onDone, di
   const [altMode, setAltMode] = useState<AltMode>('keep')
   const [altRel, setAltRel] = useState('')
   const [busy, setBusy] = useState(false)
+  const monitor = useMonitorMode()
   const altValue = Number(altRel)
   const canStart = target !== null && (altMode === 'keep' || (altRel !== '' && Number.isFinite(altValue)))
 
   const body = () => ({ lat: target!.lat, lon: target!.lon, alt_mode: altMode, ...(altMode === 'set' ? { alt_rel: altValue } : {}) })
 
   const start = async () => {
-    if (!canStart || busy) return
+    if (!canStart || busy || isMonitorMode()) return
     setBusy(true)
     const outcome = await startGuided(vehicle.sysid, body(), deps ?? liveDeps(vehicle.sysid))
     setBusy(false)
@@ -91,7 +93,7 @@ export function GuidedModal({ vehicle, target, onPickTarget, onClose, onDone, di
       </div>
       <div className="sec guided-actions">
         {busy && vehicle.mode !== 'GUIDED' && <div className="t3">{dict.guidedSwitching}</div>}
-        <button type="button" className="btn btn-primary" disabled={!canStart || busy} onClick={start}>
+        <button type="button" className="btn btn-primary" disabled={!canStart || busy || monitor} title={monitor ? dict.monitorModeHint : undefined} onClick={start}>
           {dict.startMove}
         </button>
       </div>
