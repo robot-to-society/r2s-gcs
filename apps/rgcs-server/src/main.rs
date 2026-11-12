@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rgcs_mavlink::{LinkChannels, LinkUrl, Router};
+use rgcs_mavlink::Router;
 use rgcs_store::Store;
 use tokio::sync::{broadcast, mpsc, Mutex};
 use tracing::info;
@@ -13,6 +13,7 @@ use tracing_subscriber::EnvFilter;
 
 use rgcs_server::app::{self, AppState, BROADCAST_CAPACITY};
 use rgcs_server::config::{self, Config};
+use rgcs_server::links;
 use rgcs_server::telemetry;
 
 #[tokio::main]
@@ -30,11 +31,14 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let config_path = std::env::var("RGCS_CONFIG").unwrap_or_else(|_| config::DEFAULT_PATH.into());
     let config = Config::load(Path::new(&config_path))?;
-    let link: LinkUrl = config
-        .mavlink_url
-        .parse()
-        .map_err(|e| anyhow::anyhow!("mavlink_url: {e}"))?;
-    info!(config = %config_path, listen = %config.listen, link = %link, "starting rgcs-server");
+    let link_plan = links::plan(&config)?;
+    info!(
+        config = %config_path,
+        listen = %config.listen,
+        link = %config.mavlink_url,
+        monitor_mode = (link_plan.mode == rgcs_mavlink::LinkMode::Monitor),
+        "starting rgcs-server"
+    );
 
     let store = Store::open(&config.data_dir.join("rgcs.db")).await?;
     let dev_mode = store.dev_mode().await?;
@@ -55,19 +59,9 @@ async fn main() -> anyhow::Result<()> {
 
     let router = Arc::new(Mutex::new(Router::default()));
     let (tx, _) = broadcast::channel(BROADCAST_CAPACITY);
-    let (events_tx, events_rx) = mpsc::channel(256);
-    let (outgoing_tx, outgoing_rx) = mpsc::channel(64);
-    let (acks_tx, _) = broadcast::channel(64);
-    let (payload_tx, _) = broadcast::channel(rgcs_mavlink::port::PAYLOAD_CAPACITY);
-    // AI guard telemetry tap (lossy, GuardHub subscribes).
-    let (guard_tx, _) = broadcast::channel(rgcs_mavlink::GUARD_CAPACITY);
     let (queue_tx, queue_rx) = mpsc::channel(32);
     let gcs_sysid = rgcs_server::settings::load_gcs_sysid(&store).await;
-    // The camera driver rides the FC link : clone before the moves below.
-    let mav_port = rgcs_mavlink::MavPort::new(outgoing_tx.clone(), acks_tx.clone(), payload_tx.clone());
     let state = AppState::new(router.clone(), tx.clone(), store, queue_tx, dev_mode)
-        .with_outgoing(outgoing_tx.clone())
-        .with_mav_port(mav_port)
         .with_map(config.map_tile_url.clone(), config.map_attribution.clone())
         .with_basemaps(config.basemaps())
         .with_terrain(config.terrain(), config.terrain_encoding())
@@ -94,28 +88,19 @@ async fn main() -> anyhow::Result<()> {
     let env = rgcs_server::env_hub::EnvHub::new(env_endpoints, env_keys, tx.clone(), state.guard.clone());
     let state = state.with_env(env);
     state.gcs.set(gcs_sysid);
+    // Opens the links; applies monitor mode last, so call it after every `with_*`.
+    let started = links::start(&link_plan, state, queue_rx);
+    let state = started.state;
     // AI 緊急介入: stored settings (off by default), then subscribe before `guard_tx` moves.
     state
         .guard
         .apply_settings(rgcs_server::guard_settings::load(&state.store).await);
-    state.guard.spawn(state.clone(), guard_tx.subscribe());
+    state.guard.spawn(state.clone(), started.guard_tx.subscribe());
     // Fetches nothing external until the guard is enabled with consent 2.
     state.env.load(&state.store).await;
-    state.env.spawn(state.clone(), guard_tx.subscribe());
-    let channels = LinkChannels {
-        events: events_tx,
-        outgoing: outgoing_rx,
-        acks: acks_tx.clone(),
-        gcs: state.gcs.clone(),
-        inspector: state.inspector.clone(),
-        payload: payload_tx,
-        stats: state.link_stats.clone(),
-        guard: guard_tx,
-    };
-    tokio::spawn(rgcs_mavlink::run_link(link, router.clone(), channels));
-    tokio::spawn(rgcs_mavlink::run_queue(queue_rx, outgoing_tx, acks_tx));
+    state.env.spawn(state.clone(), started.guard_tx.subscribe());
     tokio::spawn(telemetry::pump_events(
-        events_rx,
+        started.events,
         tx.clone(),
         telemetry::EventSinks::of(&state),
     ));
@@ -137,7 +122,7 @@ async fn main() -> anyhow::Result<()> {
         Duration::from_secs(1),
     ));
     state.bring_up_configured().await;
-    state.spawn_background();
+    let _auto_record = state.spawn_background();
     let roi = state.roi.clone();
     let app = app::build(state, config.ui_dir.clone());
     let listener = tokio::net::TcpListener::bind(config.listen).await?;

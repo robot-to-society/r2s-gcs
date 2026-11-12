@@ -105,6 +105,27 @@ pub struct Config {
     pub ai: rgcs_ai::AiConfig,
     /// External-factor sources (外的要因): key env-var names and base-URL overrides.
     pub env: EnvConfig,
+    /// `[monitor]`: listen-only mode (Mission Planner forward target); ignored unless enabled.
+    pub monitor: MonitorConfig,
+}
+
+/// `[monitor]`: with `enabled = true` the server never transmits on any MAVLink link and also
+/// listens on `forward_listen` (Mission Planner's forward target).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MonitorConfig {
+    pub enabled: bool,
+    /// `host:port`, opened as `udpin:`.
+    pub forward_listen: String,
+}
+
+impl Default for MonitorConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            forward_listen: "0.0.0.0:14552".into(),
+        }
+    }
 }
 
 /// `[env]`: API keys come only from the environment variables named here (never the file).
@@ -173,6 +194,7 @@ impl Default for Config {
             plugins_dir: None,
             ai: rgcs_ai::AiConfig::default(),
             env: EnvConfig::default(),
+            monitor: MonitorConfig::default(),
         }
     }
 }
@@ -413,6 +435,17 @@ mod tests {
         assert_eq!(ep.swpc, "http://127.0.0.1:18111");
         assert_eq!(ep.jma, "http://fake.local");
         assert!(Config::parse("[env]\nopenweathermap_api_key = 'k'").is_err());
+    }
+
+    #[test]
+    fn monitor_table_parses_and_rejects_unknown_keys() {
+        let d = Config::default().monitor;
+        assert!(!d.enabled);
+        assert_eq!(d.forward_listen, "0.0.0.0:14552");
+        let c = Config::parse("[monitor]\nenabled = true\nforward_listen = '127.0.0.1:14600'").unwrap();
+        assert!(c.monitor.enabled);
+        assert_eq!(c.monitor.forward_listen, "127.0.0.1:14600");
+        assert!(Config::parse("[monitor]\nlisten = 'x'").is_err());
     }
 
     #[test]

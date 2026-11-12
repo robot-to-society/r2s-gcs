@@ -13,6 +13,7 @@ use rgcs_core::{ServerMessage, SysId};
 use rgcs_mavlink::{Outgoing, QueuedCommand, Router};
 use rgcs_store::{Lockout, Store};
 use tokio::sync::{broadcast, mpsc, Mutex};
+use tokio::task::JoinHandle;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
@@ -75,6 +76,10 @@ pub struct AppState {
     pub env: crate::env_hub::EnvHub,
     /// Per-component receive rates and sequence loss of the FC link (network view).
     pub link_stats: rgcs_mavlink::LinkStats,
+    /// Counters of the Mission Planner forward listener (monitor mode only; idle otherwise).
+    pub forward_stats: rgcs_mavlink::LinkStats,
+    /// Listen-only mode: set once by [`AppState::with_monitor_mode`].
+    pub monitor_mode: bool,
     /// `config.toml` listen / link / role, for the network view.
     pub network: Arc<crate::network::NetworkConfig>,
     /// MediaMTX reachability (network view).
@@ -162,6 +167,8 @@ impl AppState {
             guard,
             env,
             link_stats: rgcs_mavlink::LinkStats::default(),
+            forward_stats: rgcs_mavlink::LinkStats::default(),
+            monitor_mode: false,
             network: Arc::new(crate::network::NetworkConfig::default()),
             media: crate::media_probe::MediaProbe::default(),
             gcs,
@@ -245,9 +252,26 @@ impl AppState {
         Self { whep, ..self }
     }
 
-    /// Spawns the background tasks that act on their own (ARM / DISARM auto record).
-    pub fn spawn_background(&self) {
-        crate::auto_record::spawn(self.clone());
+    /// Listen-only mode: nothing the server does may reach a vehicle. Call after every other
+    /// `with_*`: it also silences the hubs that would otherwise transmit.
+    pub fn with_monitor_mode(self, on: bool) -> Self {
+        if !on {
+            return Self {
+                monitor_mode: false,
+                ..self
+            };
+        }
+        Self {
+            monitor_mode: true,
+            logs: self.logs.clone().with_enabled(false),
+            ..self
+        }
+    }
+
+    /// Spawns the background tasks that act on their own (ARM / DISARM auto record); `None`
+    /// in monitor mode, where nothing acts on a vehicle.
+    pub fn spawn_background(&self) -> Option<JoinHandle<()>> {
+        (!self.monitor_mode).then(|| crate::auto_record::spawn(self.clone()))
     }
 
     /// Boot: start every configured camera driver and its video monitor without waiting for

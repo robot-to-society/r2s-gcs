@@ -42,6 +42,15 @@ role = "standalone"
 # DataFlash log download: auto = on for tcp / udp links and serial links at 921600 baud or more
 # log_fetch = "auto"                      # auto | on | off
 
+# Monitor mode: listen only. The server never transmits on any MAVLink link (no heartbeat, no
+# stream requests, no params / missions / commands) and the UI shows 監視モード. It also listens
+# on forward_listen, the target of Mission Planner's MAVLink forward (default port 14552).
+# An empty mavlink_url means "forward only"; a non-empty one is opened read-only.
+# The table is ignored unless enabled = true.
+# [monitor]
+# enabled = false
+# forward_listen = "0.0.0.0:14552"
+
 # Base maps offered in the map-type menu. Any [[basemaps]] entry replaces all the defaults (the
 # map_tile_url map, GSI standard, GSI photo), so list every map you want.
 # Example with satellite imagery (Esri World Imagery with CARTO place labels). Both have terms of

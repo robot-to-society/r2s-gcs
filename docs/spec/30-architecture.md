@@ -104,6 +104,7 @@ r2s-gcs/
 - HEARTBEAT 欠落 3 s → `CommsDelay`(黄)、10 s → `LinkLost`(赤)。
 - 未知の sysid は自動登録し `VehicleDiscovered`。スタンドアローンでは通常 1 機。
 - MAVLink 2、署名は M4 で鍵配布方式と共に決定。
+- 監視モード(`config.toml` の `[monitor] enabled = true`)。Mission Planner の MAVLink フォワード先として `forward_listen`(既定 `0.0.0.0:14552`、`udpin:`)を開き、`mavlink_url` が空でなければそれも読み取り専用で開く(空なら「フォワードのみ」)。どちらのリンクも GCS ハートビート・`SET_MESSAGE_INTERVAL`・パラメータ/ミッション/フェンス/ログ要求・コマンドを一切送信しない(送信は単一の関口で止める)。アプリ側の送信チャネルとコマンドキューは閉じており、書き込み系は待たずに失敗する。`forward_listen` が使用中でも起動は続き、2 s ごとに再試行して `last_error` をネットワーク画面に出す。通常モードでは `[monitor]` を無視する。
 
 ## 5. 映像(rgcs-video)
 
