@@ -262,7 +262,11 @@ async fn forwarded_stream_that_stops_goes_lost() {
     assert_eq!(seen, vec![LinkStatus::Delay, LinkStatus::Lost]);
 }
 
-#[tokio::test]
+/// The forward link feeds sysid 1 for 2 s; a TCP link started 1.5 s later feeds it until t = 4 s
+/// and then both go quiet. With one shared origin the vehicle is still `Delay` 9.5 s after the
+/// last frame and `Lost` 10.5 s after it; a link with its own (later) origin would skew the
+/// stored `last_rx_ms` by the stagger and flip that by 1.5 s.
+#[tokio::test(start_paused = true)]
 async fn one_slot_for_a_sysid_heard_on_two_links() {
     let origin = Instant::now();
     let router = Arc::new(Mutex::new(Router::default()));
@@ -271,20 +275,17 @@ async fn one_slot_for_a_sysid_heard_on_two_links() {
     fwd_out.send(arm()).await.unwrap();
     let fwd_opts = LinkOptions::new(LinkMode::Monitor, origin);
     let fwd = tokio::spawn(run_link_with(udp_forward(port), router.clone(), fwd_ch, fwd_opts));
-    let mp = mp_socket(port).await;
-    let mp_feed = tokio::spawn(async move {
-        let end = Instant::now() + Duration::from_secs(7);
-        let mut seq = 0u8;
-        while Instant::now() < end {
-            let _ = mp.send(&frame(1, 1, seq, &fc_heartbeat())).await;
-            seq = seq.wrapping_add(1);
-            tokio::time::sleep(Duration::from_millis(200)).await;
+    let mp = Arc::new(mp_socket(port).await);
+    let mp_feed = tokio::spawn({
+        let mp = mp.clone();
+        async move {
+            let mut seq = 0u8;
+            for _ in 0..10 {
+                let _ = mp.send(&frame(1, 1, seq, &fc_heartbeat())).await;
+                seq = seq.wrapping_add(1);
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
         }
-        let mut buf = [0u8; 64];
-        // nothing may have come back
-        tokio::time::timeout(Duration::from_millis(100), mp.recv(&mut buf))
-            .await
-            .is_err()
     });
     tokio::time::sleep(Duration::from_millis(1500)).await;
     let (url, listener) = tcp_vehicle().await;
@@ -296,19 +297,34 @@ async fn one_slot_for_a_sysid_heard_on_two_links() {
     let (mut rd, mut wr) = stream.into_split();
     let tcp_read = tokio::spawn(async move {
         let mut buf = [0u8; 64];
-        tokio::time::timeout(Duration::from_secs(6), rd.read(&mut buf))
+        tokio::time::timeout(Duration::from_secs(20), rd.read(&mut buf))
             .await
             .is_err()
     });
-    feed_tcp(&mut wr, Duration::from_secs(2), false).await;
-    // the TCP peer is now silent; the forward link keeps sysid 1 alive for the rest
-    tokio::time::sleep(Duration::from_secs(4)).await;
+    feed_tcp(&mut wr, Duration::from_millis(2500), false).await;
+    mp_feed.await.unwrap();
+    let last_frame = Instant::now();
     {
         let r = router.lock().await;
         assert_eq!(r.states().len(), 1);
         assert_eq!(r.state(1).unwrap().link, LinkStatus::Ok);
     }
-    assert!(mp_feed.await.unwrap(), "forward peer received a datagram");
+    // Both links tick the shared router, so sample every 100 ms: no tick may see Lost early.
+    for step in 80..=95 {
+        tokio::time::sleep_until(last_frame + Duration::from_millis(step * 100)).await;
+        let link = router.lock().await.state(1).unwrap().link;
+        assert_ne!(
+            link,
+            LinkStatus::Lost,
+            "lost {} ms after the last frame",
+            step * 100
+        );
+    }
+    tokio::time::sleep_until(last_frame + Duration::from_millis(10500)).await;
+    assert_eq!(router.lock().await.state(1).unwrap().link, LinkStatus::Lost);
+    let mut buf = [0u8; 64];
+    let silent = tokio::time::timeout(Duration::from_millis(100), mp.recv(&mut buf)).await;
+    assert!(silent.is_err(), "forward peer received a datagram");
     assert!(tcp_read.await.unwrap(), "tcp peer received bytes");
     fwd.abort();
     tcp.abort();
