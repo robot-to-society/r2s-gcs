@@ -9,13 +9,13 @@ use mavlink::dialects::ardupilotmega::{
     MavAutopilot, MavCmd, MavMessage, MavType, COMMAND_LONG_DATA, HEARTBEAT_DATA, SYS_STATUS_DATA,
 };
 use mavlink::{MavHeader, MavlinkReader};
-use rgcs_core::InspectorDir;
+use rgcs_core::{InspectorDir, LinkStatus};
 use rgcs_mavlink::{
     run_link_with, Inspector, LinkChannels, LinkMode, LinkOptions, LinkStats, LinkUrl, Outgoing, Router,
     RouterEvent,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, UdpSocket};
 use tokio::sync::{broadcast, mpsc, Mutex};
 use tokio::time::Instant;
 
@@ -154,4 +154,162 @@ async fn normal_tcp_link_requests_streams() {
         m,
         MavMessage::COMMAND_LONG(c) if c.command == MavCmd::MAV_CMD_SET_MESSAGE_INTERVAL
     )));
+}
+
+fn free_udp_port() -> u16 {
+    let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    socket.local_addr().unwrap().port()
+}
+
+fn udp_forward(port: u16) -> LinkUrl {
+    format!("udpin:127.0.0.1:{port}").parse().unwrap()
+}
+
+fn frame(sysid: u8, compid: u8, seq: u8, msg: &MavMessage) -> Vec<u8> {
+    let header = MavHeader {
+        system_id: sysid,
+        component_id: compid,
+        sequence: seq,
+    };
+    let mut buf = Vec::new();
+    mavlink::write_versioned_msg(&mut buf, mavlink::MavlinkVersion::V2, header, msg).unwrap();
+    buf
+}
+
+fn mp_heartbeat() -> MavMessage {
+    MavMessage::HEARTBEAT(HEARTBEAT_DATA {
+        mavtype: MavType::MAV_TYPE_GCS,
+        autopilot: MavAutopilot::MAV_AUTOPILOT_INVALID,
+        ..HEARTBEAT_DATA::DEFAULT
+    })
+}
+
+async fn mp_socket(port: u16) -> UdpSocket {
+    let mp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    mp.connect(("127.0.0.1", port)).await.unwrap();
+    mp
+}
+
+#[tokio::test]
+async fn monitor_forward_listener_sends_nothing() {
+    let port = free_udp_port();
+    let router = Arc::new(Mutex::new(Router::default()));
+    let (ch, _events, out_tx) = channels(Inspector::default());
+    out_tx.send(arm()).await.unwrap();
+    let opts = LinkOptions::new(LinkMode::Monitor, Instant::now());
+    let task = tokio::spawn(run_link_with(udp_forward(port), router.clone(), ch, opts));
+    let mp = mp_socket(port).await;
+    let reader = tokio::spawn({
+        let mp = Arc::new(mp);
+        let rx = mp.clone();
+        async move {
+            let sender = async {
+                let end = Instant::now() + Duration::from_secs(3);
+                let mut seq = 0u8;
+                while Instant::now() < end {
+                    for (sys, comp, msg) in [
+                        (1, 1, fc_heartbeat()),
+                        (1, 1, sys_status()),
+                        (255, 190, mp_heartbeat()),
+                    ] {
+                        let _ = mp.send(&frame(sys, comp, seq, &msg)).await;
+                        seq = seq.wrapping_add(1);
+                    }
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                }
+            };
+            let mut buf = [0u8; 512];
+            let (got, ()) = tokio::join!(
+                tokio::time::timeout(Duration::from_millis(3500), rx.recv(&mut buf)),
+                sender
+            );
+            got.is_err()
+        }
+    });
+    assert!(reader.await.unwrap(), "forward listener answered with a datagram");
+    assert!(router.lock().await.state(1).is_some());
+    assert!(router.lock().await.state(255).is_none());
+    task.abort();
+}
+
+#[tokio::test(start_paused = true)]
+async fn forwarded_stream_that_stops_goes_lost() {
+    let port = free_udp_port();
+    let router = Arc::new(Mutex::new(Router::default()));
+    let (ch, mut events, _out_tx) = channels(Inspector::default());
+    let opts = LinkOptions::new(LinkMode::Monitor, Instant::now());
+    let task = tokio::spawn(run_link_with(udp_forward(port), router.clone(), ch, opts));
+    let mp = mp_socket(port).await;
+    let mut seq = 0u8;
+    loop {
+        let _ = mp.send(&frame(1, 1, seq, &fc_heartbeat())).await;
+        seq = seq.wrapping_add(1);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        if router.lock().await.state(1).is_some() {
+            break;
+        }
+    }
+    let mut seen = Vec::new();
+    for _ in 0..11 {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        while let Ok(ev) = events.try_recv() {
+            if let RouterEvent::LinkChanged { sysid: 1, to, .. } = ev {
+                seen.push(to);
+            }
+        }
+    }
+    task.abort();
+    assert_eq!(seen, vec![LinkStatus::Delay, LinkStatus::Lost]);
+}
+
+#[tokio::test]
+async fn one_slot_for_a_sysid_heard_on_two_links() {
+    let origin = Instant::now();
+    let router = Arc::new(Mutex::new(Router::default()));
+    let port = free_udp_port();
+    let (fwd_ch, _e1, fwd_out) = channels(Inspector::default());
+    fwd_out.send(arm()).await.unwrap();
+    let fwd_opts = LinkOptions::new(LinkMode::Monitor, origin);
+    let fwd = tokio::spawn(run_link_with(udp_forward(port), router.clone(), fwd_ch, fwd_opts));
+    let mp = mp_socket(port).await;
+    let mp_feed = tokio::spawn(async move {
+        let end = Instant::now() + Duration::from_secs(7);
+        let mut seq = 0u8;
+        while Instant::now() < end {
+            let _ = mp.send(&frame(1, 1, seq, &fc_heartbeat())).await;
+            seq = seq.wrapping_add(1);
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        let mut buf = [0u8; 64];
+        // nothing may have come back
+        tokio::time::timeout(Duration::from_millis(100), mp.recv(&mut buf))
+            .await
+            .is_err()
+    });
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let (url, listener) = tcp_vehicle().await;
+    let (tcp_ch, _e2, tcp_out) = channels(Inspector::default());
+    tcp_out.send(arm()).await.unwrap();
+    let tcp_opts = LinkOptions::new(LinkMode::Monitor, origin);
+    let tcp = tokio::spawn(run_link_with(url, router.clone(), tcp_ch, tcp_opts));
+    let (stream, _) = listener.accept().await.unwrap();
+    let (mut rd, mut wr) = stream.into_split();
+    let tcp_read = tokio::spawn(async move {
+        let mut buf = [0u8; 64];
+        tokio::time::timeout(Duration::from_secs(6), rd.read(&mut buf))
+            .await
+            .is_err()
+    });
+    feed_tcp(&mut wr, Duration::from_secs(2), false).await;
+    // the TCP peer is now silent; the forward link keeps sysid 1 alive for the rest
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    {
+        let r = router.lock().await;
+        assert_eq!(r.states().len(), 1);
+        assert_eq!(r.state(1).unwrap().link, LinkStatus::Ok);
+    }
+    assert!(mp_feed.await.unwrap(), "forward peer received a datagram");
+    assert!(tcp_read.await.unwrap(), "tcp peer received bytes");
+    fwd.abort();
+    tcp.abort();
 }

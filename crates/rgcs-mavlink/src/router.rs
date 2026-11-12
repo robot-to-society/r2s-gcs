@@ -11,7 +11,7 @@ use rgcs_core::{LinkStatus, SysId, VehicleMessage, VehicleState};
 use tokio::sync::watch;
 
 use crate::decode;
-use crate::heartbeat::{is_flight_controller, link_status};
+use crate::heartbeat::{is_vehicle_heartbeat, link_status};
 use crate::log_frame::LogFrame;
 use crate::mission_frame::MissionFrame;
 use crate::statustext::{is_full_chunk, Complete, Joiner};
@@ -100,7 +100,7 @@ impl Router {
         let mut events = Vec::new();
         if !self.slots.contains_key(&sysid) {
             match msg {
-                MavMessage::HEARTBEAT(hb) if is_flight_controller(hb.autopilot) => {
+                MavMessage::HEARTBEAT(hb) if is_vehicle_heartbeat(hb) => {
                     self.insert(sysid, header.component_id);
                     events.push(RouterEvent::Discovered(sysid));
                 }
@@ -327,6 +327,23 @@ mod tests {
         assert_eq!(ev, vec![RouterEvent::Discovered(1), RouterEvent::Updated(1)]);
         assert_eq!(r.states()[0].name, "UAV-01");
         assert_eq!(r.states()[0].kind, rgcs_core::VehicleKind::Copter);
+    }
+
+    #[test]
+    fn gcs_heartbeat_with_a_generic_autopilot_is_not_a_vehicle() {
+        let mut r = Router::default();
+        let hb = MavMessage::HEARTBEAT(HEARTBEAT_DATA {
+            mavtype: MavType::MAV_TYPE_GCS,
+            autopilot: MavAutopilot::MAV_AUTOPILOT_GENERIC,
+            ..HEARTBEAT_DATA::DEFAULT
+        });
+        let h = MavHeader {
+            system_id: 255,
+            component_id: 190,
+            sequence: 0,
+        };
+        assert!(r.on_message(&h, &hb, clock(0)).is_empty());
+        assert!(r.state(255).is_none());
     }
 
     #[test]

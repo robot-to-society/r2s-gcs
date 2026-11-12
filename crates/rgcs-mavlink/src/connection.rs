@@ -15,7 +15,7 @@ use tokio::sync::{broadcast, mpsc, Mutex};
 use tokio::time::Instant;
 use tracing::{info, warn};
 
-use crate::heartbeat::is_flight_controller;
+use crate::heartbeat::is_vehicle_heartbeat;
 use crate::interval::IntervalRequester;
 use crate::link::LinkUrl;
 use crate::mode::{LinkMode, LinkOptions};
@@ -228,7 +228,7 @@ async fn handle_special(
     now: Clock,
 ) {
     match msg {
-        MavMessage::HEARTBEAT(hb) if link.mode.transmits() && is_flight_controller(hb.autopilot) => {
+        MavMessage::HEARTBEAT(hb) if link.mode.transmits() && is_vehicle_heartbeat(hb) => {
             request_streams(conn, router, link, header, now).await;
         }
         MavMessage::COMMAND_ACK(ack) => {
