@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::net::Ipv4Addr;
 #[cfg(any(test, feature = "sim"))]
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -49,6 +50,8 @@ pub struct CameraManager {
     owned: Arc<RwLock<Option<GimbalOwned>>>,
     gps_time: Arc<RwLock<Option<GpsTimeFactory>>>,
     mav: Arc<RwLock<Option<MavPort>>>,
+    /// Monitor mode: every driver is `NoneCamera`, so no camera socket is ever opened.
+    monitor: Arc<AtomicBool>,
 }
 
 impl CameraManager {
@@ -61,7 +64,13 @@ impl CameraManager {
             owned: Arc::new(RwLock::new(None)),
             gps_time: Arc::new(RwLock::new(None)),
             mav: Arc::new(RwLock::new(None)),
+            monitor: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    /// Monitor mode: drivers built from now on are `NoneCamera` (no MT11 / MAVLink camera).
+    pub fn set_monitor_mode(&self, on: bool) {
+        self.monitor.store(on, Ordering::SeqCst);
     }
 
     /// Installs the GPS time source drivers get when their profile has `clock_sync` on.
@@ -112,6 +121,9 @@ impl CameraManager {
     }
 
     fn build(&self, profile: &CameraProfile) -> Arc<dyn Camera> {
+        if self.monitor.load(Ordering::SeqCst) {
+            return Arc::new(NoneCamera::default());
+        }
         match profile.kind {
             CameraKind::Mavlink => Arc::new(MavlinkCamera::new(
                 profile.sysid,
@@ -284,6 +296,7 @@ async fn forward(sysid: SysId, camera: Arc<dyn Camera>, tx: broadcast::Sender<Se
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rgcs_camera::siyi::sim::SimServer;
     use rgcs_core::{CameraCaps, CameraState};
     use tokio::time::Instant;
 
@@ -387,5 +400,55 @@ mod tests {
         let in_window = frames.iter().filter(|(at, _)| *at < window).count();
         assert!(in_window <= 4, "{in_window} frames in 200 ms: {frames:?}");
         assert_eq!(frames.last().map(|f| f.1), Some(50.0), "{frames:?}");
+    }
+
+    async fn monitor_manager(kind: CameraKind, sim: &SimServer) -> CameraManager {
+        let store = Store::open_memory().await.unwrap();
+        let profile = CameraProfile {
+            kind,
+            host: "127.0.0.1".into(),
+            port: sim.addr.port(),
+            ..CameraProfile::default_for(1)
+        };
+        store.put_camera_profile(&profile).await.unwrap();
+        let (tx, _rx) = broadcast::channel(16);
+        let manager = CameraManager::new(store, tx, CameraFactory::Sim(sim.addr));
+        manager.set_monitor_mode(true);
+        manager
+    }
+
+    #[tokio::test]
+    async fn monitor_builds_no_camera_driver() {
+        let mut sim = SimServer::start().await;
+        let manager = monitor_manager(CameraKind::SiyiMt11, &sim).await;
+        let camera = manager.ensure(1).await;
+        assert_eq!(camera.caps(), CameraCaps::none());
+        assert!(!camera.state().borrow().connected);
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert!(sim.received.try_recv().is_err(), "the simulator saw a connection");
+    }
+
+    #[tokio::test]
+    async fn monitor_camera_commands_reach_no_socket() {
+        let mut sim = SimServer::start().await;
+        let manager = monitor_manager(CameraKind::SiyiMt11, &sim).await;
+        let cmds = [
+            CameraCommand::GimbalRate { yaw: 50, pitch: 0 },
+            CameraCommand::AiCancel,
+        ];
+        for cmd in cmds {
+            let sent = manager.send(1, cmd).await;
+            assert!(matches!(sent, Err(CameraError::Unsupported(_))), "{sent:?}");
+        }
+        assert!(manager.check(1, &CameraCommand::AiCancel).await.is_err());
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(sim.received.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn monitor_mavlink_camera_is_none_too() {
+        let sim = SimServer::start().await;
+        let manager = monitor_manager(CameraKind::Mavlink, &sim).await;
+        assert_eq!(manager.ensure(1).await.caps(), CameraCaps::none());
     }
 }

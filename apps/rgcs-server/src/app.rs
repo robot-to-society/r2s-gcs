@@ -261,6 +261,8 @@ impl AppState {
                 ..self
             };
         }
+        self.guard.set_monitor_mode(true);
+        self.cameras.set_monitor_mode(true);
         Self {
             monitor_mode: true,
             logs: self.logs.clone().with_enabled(false),

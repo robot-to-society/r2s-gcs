@@ -6,6 +6,7 @@ mod common;
 use std::net::UdpSocket as StdUdp;
 use std::time::Duration;
 
+use axum::http::{Method, StatusCode};
 use mavlink::dialects::ardupilotmega::{MavAutopilot, MavCmd, MavMessage, MavType, HEARTBEAT_DATA};
 use mavlink::{MavHeader, MavlinkReader};
 use rgcs_mavlink::{LinkMode, LinkUrl, Outgoing, Router};
@@ -221,6 +222,117 @@ async fn normal_start_keeps_todays_wiring() {
     assert!(saw_interval, "no SET_MESSAGE_INTERVAL");
     assert!(!s.state.outgoing.is_closed());
     assert!(!s.state.monitor_mode);
+    for t in s.tasks {
+        t.abort();
+    }
+}
+
+/// One authenticated call with a body fit for its route; the status and how long it took.
+async fn timed(
+    http: &axum::Router,
+    cookie: &str,
+    method: &Method,
+    path: &str,
+    body: Option<serde_json::Value>,
+) -> (StatusCode, Duration) {
+    let start = Instant::now();
+    let (status, _, _) = common::call(http, common::req(method.clone(), path, Some(cookie), body)).await;
+    (status, start.elapsed())
+}
+
+#[tokio::test]
+async fn monitor_server_stays_silent_while_apis_are_hammered() {
+    use rgcs_server::monitor;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let primary: LinkUrl = format!("tcp:{}", listener.local_addr().unwrap()).parse().unwrap();
+    let fport = free_udp_port();
+    let plan = LinkPlan {
+        mode: LinkMode::Monitor,
+        primary: Some(primary),
+        forward: Some(udpin(fport)),
+    };
+    let (state, queue_rx) = app().await;
+    let s = links::start(&plan, state, queue_rx);
+    let pump = tokio::spawn(telemetry::pump_events(
+        s.events,
+        s.state.tx.clone(),
+        EventSinks::of(&s.state),
+    ));
+    let http = rgcs_server::app::build(s.state.clone(), None);
+    let cookie = common::login(&http).await;
+    let (stream, _) = listener.accept().await.unwrap();
+    let (mut rd, mut wr) = stream.into_split();
+    let udp = std::sync::Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+    udp.connect(("127.0.0.1", fport)).await.unwrap();
+    let tcp_reader = tokio::spawn(async move {
+        let mut total = 0usize;
+        let mut buf = [0u8; 512];
+        let end = Instant::now() + Duration::from_millis(5500);
+        while let Ok(Ok(n)) = tokio::time::timeout_at(end, rd.read(&mut buf)).await {
+            if n == 0 {
+                break;
+            }
+            total += n;
+        }
+        total
+    });
+    let udp_rx = udp.clone();
+    let udp_reader = tokio::spawn(async move {
+        let mut buf = [0u8; 512];
+        tokio::time::timeout(Duration::from_millis(5500), udp_rx.recv(&mut buf))
+            .await
+            .is_err()
+    });
+    let feeder_udp = udp.clone();
+    let feeder = tokio::spawn(async move {
+        let mut seq = 0u8;
+        loop {
+            let _ = wr.write_all(&heartbeat_frame(seq)).await;
+            let _ = feeder_udp.send(&heartbeat_frame(seq)).await;
+            seq = seq.wrapping_add(1);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    });
+    let consent = serde_json::json!({ "monitoring": true, "auto_ops": true });
+    let guard_put = serde_json::json!({ "enabled": true, "consent": consent, "toilet_bowl": "l3" });
+    let mission = serde_json::to_value(rgcs_core::demo20()).unwrap();
+    let reads = [
+        (Method::GET, "/api/vehicles/1/params/pick", None),
+        (Method::GET, "/api/vehicles/1/fence/params", None),
+        (Method::POST, "/api/missions/validate?sysid=1", Some(mission)),
+        (Method::PUT, "/api/guard/settings", Some(guard_put)),
+    ];
+    let end = Instant::now() + Duration::from_secs(3);
+    let (mut blocked_seen, mut read_seen) = (0usize, 0usize);
+    while Instant::now() < end {
+        for (method, route) in monitor::BLOCKED {
+            let path = format!("/api{}", route.replace("{sysid}", "1"));
+            let body = (method != Method::GET).then(|| serde_json::json!({ "cmd": "arm" }));
+            let (status, _) = timed(&http, &cookie, method, &path, body).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{method} {route}");
+            blocked_seen += 1;
+        }
+        for (method, path, body) in &reads {
+            let (status, took) = timed(&http, &cookie, method, path, body.clone()).await;
+            assert!(
+                took < Duration::from_millis(1500),
+                "{method} {path} took {took:?}"
+            );
+            assert_ne!(status, StatusCode::FORBIDDEN, "{method} {path}");
+            assert!(!status.is_server_error(), "{method} {path}: {status}");
+            read_seen += 1;
+        }
+    }
+    assert!(blocked_seen >= monitor::BLOCKED.len() && read_seen >= reads.len());
+    feeder.abort();
+    assert_eq!(tcp_reader.await.unwrap(), 0, "bytes reached the tcp peer");
+    assert!(udp_reader.await.unwrap(), "the forward peer got a datagram");
+    assert_eq!(
+        s.state.guard.settings().toilet_bowl,
+        rgcs_core::GuardLevel::L3,
+        "the stored setting is kept"
+    );
+    pump.abort();
     for t in s.tasks {
         t.abort();
     }

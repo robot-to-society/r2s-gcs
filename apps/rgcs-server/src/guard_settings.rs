@@ -222,10 +222,16 @@ pub fn guard_level(l: Level) -> GuardLevel {
 
 /// Enabled only with consent 1; consent 3 travels as `auto_ops` (the machine caps L2 / L3).
 pub fn policy(s: &GuardSettings) -> Policy {
+    policy_for(s, false)
+}
+
+/// [`policy`], capped at L1 (detect + alert, no countdown, no action) in monitor mode.
+pub fn policy_for(s: &GuardSettings, monitor: bool) -> Policy {
+    let level = level(s.toilet_bowl);
     Policy {
         enabled: s.enabled && s.consent.monitoring,
         auto_ops: s.consent.auto_ops,
-        level: level(s.toilet_bowl),
+        level: if monitor { level.min(Level::L1) } else { level },
         countdown_ms: u64::from(s.countdown_s) * 1_000,
         takeover_wait_ms: u64::from(s.takeover_wait_s) * 1_000,
     }
@@ -276,6 +282,16 @@ mod tests {
         let consent = json!({ "monitoring": true, "auto_ops": true });
         let body = put(json!({ "enabled": true, "consent": consent, "toilet_bowl": "l2" }));
         apply_put(&GuardSettings::default(), body, "admin", 5).unwrap().0
+    }
+
+    #[test]
+    fn monitor_caps_the_policy_at_alerts() {
+        let consent = json!({ "monitoring": true, "auto_ops": true });
+        let body = put(json!({ "enabled": true, "consent": consent, "toilet_bowl": "l3" }));
+        let (s, _) = apply_put(&GuardSettings::default(), body, "admin", 5).unwrap();
+        assert_eq!(policy_for(&s, true).effective_level(), Level::L1);
+        assert_eq!(policy_for(&s, false).effective_level(), Level::L3);
+        assert_eq!(policy(&s).effective_level(), Level::L3);
     }
 
     #[test]

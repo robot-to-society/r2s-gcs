@@ -22,7 +22,7 @@ use rgcs_mavlink::{GuardBody, GuardFrame, Outcome};
 use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
 
 use crate::app::AppState;
-use crate::guard_settings::{config, policy};
+use crate::guard_settings::{config, policy, policy_for};
 use crate::guard_vehicle::{airframe, Ctx, Out, Pos, VehicleGuard};
 pub use crate::guard_worker::{audit, AUDIT_TARGET, KEEP_DECISIONS};
 use crate::guard_worker::{ActionAudit, GuardIo, Job};
@@ -64,6 +64,8 @@ fn take<T>(slot: &Slot<T>) -> Option<mpsc::UnboundedReceiver<T>> {
 struct HubState {
     settings: GuardSettings,
     policy: Policy,
+    /// Monitor mode: the policy is capped at alerts and nothing is ever sent.
+    monitor: bool,
     base: ToiletBowlConfig,
     eff: ToiletBowlConfig,
     ext: ExternalContext,
@@ -75,6 +77,7 @@ impl HubState {
         let base = config(&settings);
         Self {
             policy: policy(&settings),
+            monitor: false,
             eff: base.clone(),
             base,
             settings,
@@ -347,10 +350,21 @@ impl GuardHub {
         self.settings_lock.lock().await
     }
 
+    /// Monitor mode caps the effective policy at L1 and makes the executor refuse; the stored
+    /// settings stay as they are. Re-applies the current settings.
+    pub fn set_monitor_mode(&self, on: bool) {
+        let s = {
+            let mut st = self.lock();
+            st.monitor = on;
+            st.settings.clone()
+        };
+        self.apply_settings(s);
+    }
+
     pub fn apply_settings(&self, s: GuardSettings) {
         let now = self.now_ms();
         let mut st = self.lock();
-        st.policy = policy(&s);
+        st.policy = policy_for(&s, st.monitor);
         st.base = config(&s);
         st.eff = effective(&st.base, &st.ext);
         st.settings = s;
@@ -533,6 +547,9 @@ fn refusal(
     v: Option<&VehicleState>,
     now: u64,
 ) -> Option<String> {
+    if st.monitor {
+        return Some("monitor_mode".into());
+    }
     if !ALLOWED_MODES.contains(&mode) {
         return Some("mode_not_allowed".into());
     }
@@ -626,3 +643,7 @@ fn sticks(chans: &[u16], map: [usize; 4]) -> Option<[u16; 4]> {
 #[cfg(test)]
 #[path = "guard_hub_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "guard_hub_monitor_tests.rs"]
+mod monitor_tests;

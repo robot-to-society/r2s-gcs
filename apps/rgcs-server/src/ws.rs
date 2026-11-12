@@ -180,10 +180,12 @@ pub async fn handle_client(
 }
 
 /// Forwards / zeroes go to the camera (errors are logged, never echoed); replies come back.
+/// In monitor mode forwards and zeroes are dropped: nothing may move a gimbal.
 async fn perform(app: &AppState, operator: &str, actions: Vec<Action>) -> Vec<ServerMessage> {
     let mut replies = Vec::new();
     for a in actions {
         match a {
+            Action::Forward { .. } | Action::Zero { .. } if app.monitor_mode => {}
             Action::Forward { sysid, yaw, pitch } => forward(app, operator, sysid, yaw, pitch).await,
             Action::Zero { sysid } => {
                 if app.roi.on_zero(sysid) == ManualVerdict::Forward {
@@ -431,5 +433,77 @@ mod tests {
                 && r["reason"] == "manual_input"),
             "{row}"
         );
+    }
+
+    /// The camera is already connected (as before the flag flipped), so only the `ws`
+    /// gate can stop frames now.
+    async fn monitor_sim_app() -> (AppState, SimServer) {
+        let (mut app, mut sim) = sim_app().await;
+        rate_payloads(&mut sim, 200).await;
+        app.monitor_mode = true;
+        (app, sim)
+    }
+
+    #[tokio::test]
+    async fn gimbal_rate_is_dropped_in_monitor_mode() {
+        let (app, mut sim) = monitor_sim_app().await;
+        let hb = "{\"t\":\"input_hb\",\"sysid\":1}";
+        let gate = send_text(&Gate::default(), &app, hb, 1_000).await;
+        let gate = send_text(&gate, &app, &rate_frame(50, 1), 1_100).await;
+        assert!(rate_payloads(&mut sim, 300).await.is_empty());
+        let gate = send_text(&gate, &app, &rate_frame(0, 2), 1_200).await;
+        assert!(rate_payloads(&mut sim, 200).await.is_empty(), "no zero either");
+        let (_, replies) = handle_client(&gate, &app, "pilot", &rate_frame(120, 3), 1_300).await;
+        assert!(matches!(&replies[..], [ServerMessage::Error { code, .. }] if code == "validation"));
+    }
+
+    #[tokio::test]
+    async fn select_deadman_and_close_send_nothing_in_monitor_mode() {
+        let (app, mut sim) = monitor_sim_app().await;
+        let select = "{\"t\":\"select\",\"sysid\":1}";
+        let other = "{\"t\":\"select\",\"sysid\":2}";
+        let gate = send_text(&Gate::default(), &app, &rate_frame(50, 1), 1_000).await;
+        let gate = send_text(&gate, &app, select, 1_100).await;
+        let gate = send_text(&gate, &app, other, 1_200).await;
+        let (gate, _) = deadman_tick(&gate, &app, "pilot", 5_000).await;
+        close_session(&gate, &app, "pilot").await;
+        assert!(rate_payloads(&mut sim, 400).await.is_empty());
+    }
+
+    /// ROI start / stop and a ROI manual stop must not move the gimbal in monitor mode.
+    #[tokio::test]
+    async fn roi_cannot_start_in_monitor_mode() {
+        let sim = SimServer::start().await;
+        let store = Store::open_memory().await.unwrap();
+        let (tx, _rx) = broadcast::channel(16);
+        let (queue, _queue_rx) = mpsc::channel(1);
+        let cameras = CameraManager::new(store.clone(), tx.clone(), CameraFactory::Sim(sim.addr));
+        let app = AppState::new(
+            Arc::new(Mutex::new(rgcs_mavlink::Router::default())),
+            tx,
+            store,
+            queue,
+            true,
+        )
+        .with_cameras(cameras)
+        .with_monitor_mode(true);
+        let profile = rgcs_core::CameraProfile {
+            kind: rgcs_core::CameraKind::SiyiMt11,
+            port: sim.addr.port(),
+            ..rgcs_core::CameraProfile::default_for(1)
+        };
+        app.store.put_camera_profile(&profile).await.unwrap();
+        let mut targets = rgcs_core::default_roi_targets();
+        targets[0] = rgcs_core::RoiTarget {
+            name: "North".into(),
+            lat: 35.009,
+            lon: 139.0,
+            ..targets[0].clone()
+        };
+        app.store.put_roi_targets(1, &targets).await.unwrap();
+        assert!(app.roi.start(1, "roi_1").await.is_err());
+        assert_eq!(app.roi.active_target(1), None);
+        let mut sim = sim;
+        assert!(rate_payloads(&mut sim, 500).await.is_empty());
     }
 }
