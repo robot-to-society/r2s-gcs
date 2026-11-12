@@ -52,6 +52,19 @@ describe('planBatch', () => {
     expect(p.targets[1].tkoffAlt).toBe(true)
   })
 
+  it('takeoff skips an armed vehicle with a problem, on the first problem other than failed', () => {
+    const probs = new Map<number, readonly Problem[]>([[1, ['gps']], [2, ['failed', 'gps']]])
+    const p = planBatch('takeoff', [v(1), v(2)], probs, { alt: 30 })
+    expect(p.targets).toEqual([])
+    expect(skips(p)).toEqual([[1, { problem: 'gps' }], [2, { problem: 'gps' }]])
+  })
+
+  it('takeoff on a disarmed vehicle with a problem says arm_first, not the problem', () => {
+    const probs = new Map<number, readonly Problem[]>([[1, ['gps']]])
+    const p = planBatch('takeoff', [v(1, { armed: false })], probs, { alt: 30 })
+    expect(skips(p)).toEqual([[1, 'arm_first']])
+  })
+
   it('pause, land, RTL and mode never skip for a problem', () => {
     const probs = new Map<number, readonly Problem[]>([[1, ['battery', 'gps']]])
     for (const a of ['pause', 'land', 'rtl', 'set_mode'] as const) {
