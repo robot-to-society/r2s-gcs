@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react'
+import { monitorJa } from '../i18n/monitor'
+import { ApiError } from './client'
 
 let current = false
 const listeners = new Set<() => void>()
@@ -21,4 +23,9 @@ function subscribe(l: () => void): () => void {
 
 export function useMonitorMode(): boolean {
   return useSyncExternalStore(subscribe, isMonitorMode)
+}
+
+/** For an API helper that must never reach the vehicle in monitor mode: refuses like the server would (403). */
+export function refuseInMonitor(): void {
+  if (current) throw new ApiError(403, 'monitor_mode', monitorJa.monitorModeHint)
 }

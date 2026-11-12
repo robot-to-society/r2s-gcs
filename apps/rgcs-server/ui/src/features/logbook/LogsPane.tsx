@@ -2,6 +2,7 @@
 // attachment, the flight controller's log list with MAVLink fetch (progress over WS),
 // and a browser upload for logs taken off the SD card.
 import { useEffect, useState } from 'react'
+import { isMonitorMode, useMonitorMode } from '../../shared/api/monitorMode'
 import type { FcLogEntry, Flight, FlightLog, LogFetchProgress } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
 import { attachLog, fetchLog, listFcLogs, listFlights, listLogs, logFileUrl, uploadLog } from './api'
@@ -113,6 +114,7 @@ function ProgressRow({ progress, dict }: { progress: LogFetchProgress; dict: Dic
 }
 
 export function LogsPane({ sysid, from, to, dict, progress }: Props) {
+  const monitor = useMonitorMode()
   const [enabled, setEnabled] = useState(true)
   const [logs, setLogs] = useState<readonly FlightLog[] | null>(null)
   const [flights, setFlights] = useState<readonly Flight[]>([])
@@ -154,6 +156,7 @@ export function LogsPane({ sysid, from, to, dict, progress }: Props) {
   }, [sysid, from, to])
 
   const listFc = async () => {
+    if (isMonitorMode()) return
     setBusy(true)
     setError(null)
     try {
@@ -166,6 +169,7 @@ export function LogsPane({ sysid, from, to, dict, progress }: Props) {
   }
 
   const fetchOne = async (entry: FcLogEntry) => {
+    if (isMonitorMode()) return
     setError(null)
     try {
       await fetchLog(sysid, entry.id, null)
@@ -197,19 +201,20 @@ export function LogsPane({ sysid, from, to, dict, progress }: Props) {
         <div className="row hair lb-head">
           <span className="h2">{dict.lbLogsOnVehicle}</span>
           <span className="grow" />
-          {enabled && (
+          {enabled && !monitor && (
             <button type="button" className="btn sm" disabled={busy || fetching} onClick={() => void listFc()}>
               {dict.lbListFc}
             </button>
           )}
         </div>
         <div className="lb-body">
-          {!enabled && <div className="warnbox">{dict.lbFetchDisabled}</div>}
+          {monitor && <div className="warnbox">{dict.monitorModeHint}</div>}
+          {!monitor && !enabled && <div className="warnbox">{dict.lbFetchDisabled}</div>}
           {error && <div className="warnbox fatal">{error}</div>}
           {progress?.done && progress.error && <div className="warnbox fatal">{progress.error}</div>}
           {fetching && <ProgressRow progress={progress} dict={dict} />}
-          {enabled && fc !== null && fc.length === 0 && <div className="t3 lb-empty">{dict.lbNoLogs}</div>}
-          {enabled && fc !== null && fc.length > 0 && (
+          {enabled && !monitor && fc !== null && fc.length === 0 && <div className="t3 lb-empty">{dict.lbNoLogs}</div>}
+          {enabled && !monitor && fc !== null && fc.length > 0 && (
             <table className="tbl">
               <thead>
                 <tr>

@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
+import { isMonitorMode, useMonitorMode } from '../../shared/api/monitorMode'
 import type { CommandResult, InspectorRow, SysId, VehicleCommand, VehicleState } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
 import { runCommand, type SendFn } from '../commands/useCommand'
@@ -57,6 +58,8 @@ interface ControlsProps {
 }
 
 function Controls({ row, armed, results, dict, send }: ControlsProps) {
+  const monitor = useMonitorMode()
+  const hint = monitor ? dict.monitorModeHint : undefined
   const [text, setText] = useState('10')
   const [sent, setSent] = useState<Sent | null>(null)
   const parsed = parseHz(text)
@@ -65,7 +68,7 @@ function Controls({ row, armed, results, dict, send }: ControlsProps) {
   const busy = sent?.kind === 'pending' || (sent?.kind === 'queued' && result === undefined)
   const guarded = armed && isCoreTelemetry(row.msg_id)
   const issue = (command: VehicleCommand) => {
-    if (busy) return
+    if (busy || isMonitorMode()) return
     setSent({ kind: 'pending' })
     void runCommand(row.sysid, command, undefined, send).then((r) => setSent(r.kind === 'queued' ? r : { kind: 'error', message: r.kind === 'error' ? r.message : '' }))
   }
@@ -75,9 +78,9 @@ function Controls({ row, armed, results, dict, send }: ControlsProps) {
         <label className="t2" htmlFor="insp-rate-hz">{dict.inspRate}</label>
         <input id="insp-rate-hz" className="in num" inputMode="decimal" value={text} aria-invalid={hz === null} onChange={(e) => setText(e.target.value)} />
         <span className="t2">Hz</span>
-        <button type="button" className="btn btn-primary" disabled={hz === null || busy} onClick={() => hz !== null && issue(intervalCommand(row.msg_id, intervalUs(hz)))}>{dict.inspRateSet}</button>
-        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => issue(intervalCommand(row.msg_id, INTERVAL_DEFAULT))}>{dict.inspRateDefault}</button>
-        <button type="button" className="btn btn-ghost" disabled={busy || !canStop(row.msg_id, armed)} onClick={() => canStop(row.msg_id, armed) && issue(intervalCommand(row.msg_id, INTERVAL_STOP))}>{dict.inspRateStop}</button>
+        <button type="button" className="btn btn-primary" disabled={monitor || hz === null || busy} title={hint} onClick={() => hz !== null && issue(intervalCommand(row.msg_id, intervalUs(hz)))}>{dict.inspRateSet}</button>
+        <button type="button" className="btn btn-ghost" disabled={monitor || busy} title={hint} onClick={() => issue(intervalCommand(row.msg_id, INTERVAL_DEFAULT))}>{dict.inspRateDefault}</button>
+        <button type="button" className="btn btn-ghost" disabled={monitor || busy || !canStop(row.msg_id, armed)} title={hint} onClick={() => canStop(row.msg_id, armed) && issue(intervalCommand(row.msg_id, INTERVAL_STOP))}>{dict.inspRateStop}</button>
       </div>
       {hz === null && <div className="t3 insp-rate-invalid">{parsed !== null ? dict.inspRateArmedMin : dict.inspRateInvalid}</div>}
       {guarded && <div className="t3 insp-rate-note">{dict.inspRateCoreArmed}</div>}

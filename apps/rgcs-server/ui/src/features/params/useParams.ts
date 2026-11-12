@@ -1,6 +1,7 @@
 // Loads the list + metadata for one vehicle, keeps the change set, runs refresh and the
 // confirmed write. Mounted per vehicle (the pane is keyed by sysid), so no reset logic here.
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { isMonitorMode } from '../../shared/api/monitorMode'
 import type { ParamEntry, ParamProgress, ParamWriteResult, SysId } from '../../shared/api/types'
 import { requestConfirm } from '../commands/api'
 import { getParams, refreshParams, writeParams, type ParamsReply } from './api'
@@ -71,7 +72,7 @@ export function useParams(sysid: SysId | null, wsProgress: ParamProgress | undef
   const rows = useMemo(() => rank([...entries.values()], meta, query), [entries, meta, query])
 
   const refresh = useCallback(() => {
-    if (sysid === null) return
+    if (sysid === null || isMonitorMode()) return
     setBusy(true)
     refreshParams(sysid)
       .then((p) => setFetched(p))
@@ -84,7 +85,7 @@ export function useParams(sysid: SysId | null, wsProgress: ParamProgress | undef
   const clearAll = useCallback(() => setChanges(EMPTY_CHANGES), [])
 
   const write = useCallback(async () => {
-    if (sysid === null || changes.size === 0) return
+    if (sysid === null || changes.size === 0 || isMonitorMode()) return
     setBusy(true)
     setError(null)
     try {

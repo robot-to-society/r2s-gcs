@@ -1,17 +1,19 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mission } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
 import { PlanSetStore } from '../plans/store'
 import type { VehicleStore } from '../vehicles/store'
 import { appendWaypoint, emptyDraft, toMission } from './model'
 import { INITIAL_MISSION_UI, MissionStore, edit, loaded } from './store'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { useMissionIo } from './useMissionIo'
 
 const api = vi.hoisted(() => ({
   validateMission: vi.fn(),
   uploadMission: vi.fn(),
   uploadSavedMission: vi.fn(),
+  downloadMission: vi.fn(),
 }))
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), ...api }))
 
@@ -63,5 +65,30 @@ describe('useMissionIo upload', () => {
     await act(async () => result.current.upload())
     expect(api.uploadMission).toHaveBeenCalledTimes(1)
     expect(api.uploadSavedMission).not.toHaveBeenCalled()
+  })
+})
+
+describe('useMissionIo in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('write_and_read_from_vehicle_do_nothing_in_monitor_mode', async () => {
+    setMonitorMode(true)
+    const { result } = setup(false)
+    await act(async () => result.current.upload())
+    await act(async () => result.current.upload([1, 2]))
+    await act(async () => result.current.download(1))
+    expect(api.validateMission).not.toHaveBeenCalled()
+    expect(api.uploadMission).not.toHaveBeenCalled()
+    expect(api.uploadSavedMission).not.toHaveBeenCalled()
+    expect(api.downloadMission).not.toHaveBeenCalled()
+  })
+
+  it('write_and_read_from_vehicle_still_run_in_normal_mode', async () => {
+    api.downloadMission.mockResolvedValue(mission())
+    const { result } = setup(false)
+    await act(async () => result.current.upload())
+    await act(async () => result.current.download(1))
+    expect(api.uploadSavedMission).toHaveBeenCalledTimes(1)
+    expect(api.downloadMission).toHaveBeenCalledTimes(1)
   })
 })

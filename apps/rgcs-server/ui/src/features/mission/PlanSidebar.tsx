@@ -2,6 +2,7 @@
 // write / read the vehicle and save / load files. The lists stay in the left panels.
 import { useRef, useState } from 'react'
 import type { FenceParams, FenceZone, RallyPoint } from '../../shared/api/types'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import { IconWarn } from '../../shared/ui/icons'
 import { CollapseButton } from './PlanRail'
@@ -25,16 +26,18 @@ interface IoProps {
 }
 
 function IoFooter({ sysid, targetName, busy, status, dict, onWrite, onRead, note, labels }: IoProps & { readonly note: string; readonly labels: readonly [string, string] }) {
+  const monitor = useMonitorMode()
+  const hint = monitor ? dict.monitorModeHint : undefined
   return (
     <div className="hair-t plan-io">
       <div className="t3 plan-note">{note}</div>
       {status && <div className={status.ok ? 't3' : 'hint caution'}>{status.text}</div>}
       {sysid === null ? <div className="t3">{dict.planNoVehicle}</div> : <div className="t2">{`${dict.mVehicle}: ${targetName ?? `#${sysid}`}`}</div>}
       <div className="plan-io-btns">
-        <button type="button" className="btn btn-primary" disabled={sysid === null || busy} onClick={onWrite}>
+        <button type="button" className="btn btn-primary" disabled={monitor || sysid === null || busy} title={hint} onClick={onWrite}>
           {labels[0]}
         </button>
-        <button type="button" className="btn" disabled={sysid === null || busy} onClick={onRead}>
+        <button type="button" className="btn" disabled={monitor || sysid === null || busy} title={hint} onClick={onRead}>
           {labels[1]}
         </button>
       </div>
@@ -55,6 +58,7 @@ function Notice({ text }: { readonly text: string }) {
 
 /** FENCE_ALT_MAX: shown, settable, with whether ArduPilot enforces it. */
 function AltMaxBox({ params, busy, dict, onSet }: { readonly params: FenceParams | null; readonly busy: boolean; readonly dict: Dict; readonly onSet: (v: number) => void }) {
+  const monitor = useMonitorMode()
   const [draft, setDraft] = useState<string | null>(null)
   const known = params?.alt_max ?? null
   const text = draft ?? (known === null ? '' : String(Math.round(known)))
@@ -69,7 +73,8 @@ function AltMaxBox({ params, busy, dict, onSet }: { readonly params: FenceParams
         <button
           type="button"
           className="btn btn-sm"
-          disabled={busy || !valid || draft === null}
+          disabled={monitor || busy || !valid || draft === null}
+          title={monitor ? dict.monitorModeHint : undefined}
           onClick={() => {
             onSet(value)
             setDraft(null)

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { MissionSummaryRow } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import { IconUpload } from '../../shared/ui/icons'
 import { useConfirmKeys } from '../commands/confirmKeys'
 import { listMissions } from './api'
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export function MissionWriteSheet({ vehicleName, dict, onWrite, onClose, load = listMissions }: Props) {
+  const monitor = useMonitorMode()
   const { rows, error } = useSavedMissions(load)
   const [picked, setPicked] = useState<number | null>(null)
   const [asking, setAsking] = useState(false)
@@ -39,7 +41,7 @@ export function MissionWriteSheet({ vehicleName, dict, onWrite, onClose, load = 
       )}
       <div className="grow" />
       <div className="hair-t mission-write-foot">
-        <button type="button" className="btn btn-lg btn-primary" disabled={row === null} onClick={() => setAsking(true)}>
+        <button type="button" className="btn btn-lg btn-primary" disabled={monitor || row === null} title={monitor ? dict.monitorModeHint : undefined} onClick={() => setAsking(true)}>
           <IconUpload />
           {dict.mWriteTo.replace('{name}', vehicleName)}
         </button>

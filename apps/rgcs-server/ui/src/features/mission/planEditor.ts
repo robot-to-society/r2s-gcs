@@ -2,6 +2,7 @@
 // handle drags turned into plan edits, and writing / reading the lists to / from the vehicle.
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../shared/api/client'
+import { isMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import { readFence, readFenceParams, readRally, setFenceAltMax, writeFence, writeRally } from './api'
 import type { FenceEdit, PlanTab } from './fenceMap'
@@ -113,7 +114,7 @@ export function usePlanEditor({ draft, sysid, dict, change, home, onFit, store }
   }
   const report = (verified: boolean) => (verified ? dict.planWritten : dict.planMismatch)
   const write = () => {
-    if (sysid === null) return
+    if (sysid === null || isMonitorMode()) return
     if (tab !== 'rally') return void run(async () => report((await writeFence(sysid, fence)).verified))
     // a rally upload is not atomic on ArduPilot: a failure half-way leaves part of the list
     void run(async () => {
@@ -126,7 +127,7 @@ export function usePlanEditor({ draft, sysid, dict, change, home, onFit, store }
   }
   /** Applies a read to the mission that started it; a row switch / open meanwhile drops it (pill + status). */
   const read = () => {
-    if (sysid === null) return
+    if (sysid === null || isMonitorMode()) return
     const started = store.getState().history.present
     void run(async () => {
       const apply = tab === 'rally' ? withList(setRally, (await readRally(sysid)).points) : withList(setFence, (await readFence(sysid)).zones)
@@ -140,7 +141,7 @@ export function usePlanEditor({ draft, sysid, dict, change, home, onFit, store }
   }
 
   const setAltMax = (value: number) => {
-    if (sysid === null) return
+    if (sysid === null || isMonitorMode()) return
     void run(async () => {
       const verified = await setFenceAltMax(sysid, value)
       setFenceParams(await readFenceParams(sysid))

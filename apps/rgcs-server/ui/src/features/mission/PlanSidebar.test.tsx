@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { FenceSidebar, RallySidebar } from './PlanSidebar'
 
 const dict = t('ja')
@@ -58,5 +59,29 @@ describe('RallySidebar (right panel of the Rally tab)', () => {
     expect(p.onWrite).toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '書き出し (.waypoints)' }))
     expect(p.onSaveFile).toHaveBeenCalled()
+  })
+})
+
+describe('PlanSidebar in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+  const alt = { enabled: true, alt_max: 120, alt_max_on: true, zones_on: true }
+
+  it('write_and_read_from_vehicle_are_disabled_in_monitor_mode', () => {
+    setMonitorMode(true)
+    render(<FenceSidebar {...io()} zones={[square]} fenceParams={alt} onAltMax={vi.fn()} />)
+    const panel = screen.getByRole('complementary', { name: 'フェンス設定' })
+    const foot = panel.querySelector('.plan-io')!
+    for (const b of foot.querySelectorAll('button')) {
+      expect(b).toBeDisabled()
+      expect(b).toHaveAttribute('title', dict.monitorModeHint)
+    }
+    fireEvent.change(within(panel).getByLabelText('高度上限 (FENCE_ALT_MAX)'), { target: { value: '150' } })
+    expect(within(panel).getByRole('button', { name: '機体に書込' })).toBeDisabled()
+  })
+
+  it('write_and_read_stay_enabled_in_normal_mode', () => {
+    render(<FenceSidebar {...io()} zones={[square]} fenceParams={alt} onAltMax={vi.fn()} />)
+    const foot = screen.getByRole('complementary', { name: 'フェンス設定' }).querySelector('.plan-io')!
+    for (const b of foot.querySelectorAll('button')) expect(b).toBeEnabled()
   })
 })

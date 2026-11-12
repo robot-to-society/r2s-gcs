@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { VerifiedMark } from './VerifiedMark'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { ParamEntry, ParamWriteResult } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
 import { formatValue, rebootNeeded, type Changes } from './changes'
@@ -25,6 +26,7 @@ interface Props {
 
 /** The pending edits, the write button with its confirm sheet, and the last write's results. */
 export function ChangeSet({ changes, entries, meta, results, armed, downloading, busy, error, dict, onClear, onClearAll, onWrite }: Props) {
+  const monitor = useMonitorMode()
   const [confirming, setConfirming] = useState(false)
   const reboot = rebootNeeded(changes, meta)
   const list = [...changes]
@@ -91,7 +93,7 @@ export function ChangeSet({ changes, entries, meta, results, armed, downloading,
         )}
       </div>
       <div className="param-changes-f">
-        <button type="button" className="btn btn-lg btn-primary" onClick={() => setConfirming(true)} disabled={busy || armed || downloading || list.length === 0}>
+        <button type="button" className="btn btn-lg btn-primary" onClick={() => setConfirming(true)} disabled={monitor || busy || armed || downloading || list.length === 0} title={monitor ? dict.monitorModeHint : undefined}>
           {dict.paramWrite}
         </button>
       </div>

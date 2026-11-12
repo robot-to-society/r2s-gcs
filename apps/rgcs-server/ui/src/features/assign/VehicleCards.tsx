@@ -3,6 +3,7 @@
 // pinned footer that writes every changed vehicle. Presentational: the board owns the filter,
 // the pick, the drag and every action.
 import type { MouseEvent, RefObject } from 'react'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { VehicleState } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
 import { IconSearch, IconUpload } from '../../shared/ui/icons'
@@ -40,9 +41,10 @@ export interface VehicleCardsProps {
 }
 
 function Footer({ count, onWriteAll, dict }: { readonly count: number; readonly onWriteAll: () => void; readonly dict: Dict }) {
+  const monitor = useMonitorMode()
   return (
     <div className="as-foot">
-      <button type="button" className="btn btn-primary as-write-all" disabled={count === 0} onClick={onWriteAll}>
+      <button type="button" className="btn btn-primary as-write-all" disabled={monitor || count === 0} title={monitor ? dict.monitorModeHint : undefined} onClick={onWriteAll}>
         <IconUpload />
         {count > 0 ? dict.asWriteN.replace('{n}', String(count)) : dict.asWriteNone}
       </button>

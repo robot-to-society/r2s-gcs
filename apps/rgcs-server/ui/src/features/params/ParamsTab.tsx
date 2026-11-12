@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { ParamProgress } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
 import { formatNumber, parseInput, type Changes } from './changes'
@@ -105,6 +106,7 @@ function ValueCell({ row, pendingValue, dict, onChange }: { row: ParamRow; pendi
 
 /** Toolbar (search, progress, refresh) and the table. */
 export function ParamsTab({ rows, total, progress, query, changes, busy, dict, onQuery, onRefresh, onChange }: Props) {
+  const monitor = useMonitorMode()
   const pct = progressPct(progress, total)
   const shown = rows.slice(0, MAX_ROWS)
   return (
@@ -119,7 +121,7 @@ export function ParamsTab({ rows, total, progress, query, changes, busy, dict, o
             </span>
           )}
         </span>
-        <button type="button" className="btn" onClick={onRefresh} disabled={busy || progress?.downloading === true}>
+        <button type="button" className="btn" onClick={onRefresh} disabled={monitor || busy || progress?.downloading === true} title={monitor ? dict.monitorModeHint : undefined}>
           {dict.paramRefresh}
         </button>
       </div>

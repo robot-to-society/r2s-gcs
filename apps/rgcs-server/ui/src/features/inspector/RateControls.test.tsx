@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CommandResult, InspectorRow, VehicleCommand, VehicleState } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { RateControls } from './RateControls'
 
 const dict = t('ja')
@@ -110,5 +111,21 @@ describe('RateControls', () => {
     expect(screen.getByRole('button', { name: '設定' })).toBeDisabled()
     rerender(<RateControls row={rx} vehicles={fleet(veh('ok'))} results={[reply(7)]} dict={dict} send={send} />)
     expect(screen.getByRole('button', { name: '設定' })).toBeEnabled()
+  })
+})
+
+describe('RateControls in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('set_default_and_stop_are_disabled_and_send_nothing', () => {
+    setMonitorMode(true)
+    const send = setup(rx, veh('ok'))
+    for (const name of ['設定', '既定に戻す', '停止']) {
+      const b = screen.getByRole('button', { name })
+      expect(b).toBeDisabled()
+      expect(b).toHaveAttribute('title', dict.monitorModeHint)
+      fireEvent.click(b)
+    }
+    expect(send).not.toHaveBeenCalled()
   })
 })

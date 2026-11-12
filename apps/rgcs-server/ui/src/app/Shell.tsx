@@ -31,7 +31,7 @@ import { NO_MODAL, type Modal } from './modal'
 import { useCalibAttention } from '../features/calibration'
 import { panelSysid, togglePin } from './pin'
 import { useCameraSettingsFlow } from './useCameraSettingsFlow'
-import { setMonitorMode } from '../shared/api/monitorMode'
+import { isMonitorMode, setMonitorMode } from '../shared/api/monitorMode'
 import { roiStart, roiStop, runButtonAction, useActiveRoiName } from './roiActions'
 import { usePlace } from './usePlace'
 import { useSelection } from './selection'
@@ -216,6 +216,7 @@ export function Shell({ me, lang }: Props) {
 
   const writeSavedMission = async (sysid: number, id: number) => {
     setModal(NO_MODAL)
+    if (isMonitorMode()) return
     try {
       const report = await uploadSavedMission(sysid, id)
       if (report.verified) vehicleStore.setVehicleMission(sysid, { ...(await getMission(id)), sysid })

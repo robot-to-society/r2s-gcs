@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CalibRecord, CalibStatus, VehicleState } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
+import { rebootVehicle } from './api'
 import { CalibTab } from './CalibTab'
 
 const dict = t('ja')
@@ -134,5 +136,32 @@ describe('CalibTab', () => {
     setup({ vehicle: { ...copter, kind: 'plane' } })
     expect(screen.queryByTestId('calib-esc')).toBeNull()
     expect(screen.queryByTestId('calib-motor')).toBeNull()
+  })
+})
+
+describe('CalibTab in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('calibration_and_motor_test_are_disabled', async () => {
+    setMonitorMode(true)
+    const { posts } = setup()
+    expect(screen.getAllByText(dict.monitorModeHint).length).toBeGreaterThan(0)
+    for (const id of ['accel', 'compass', 'level', 'rc', 'esc', 'motor']) {
+      expect(within(screen.getByTestId(`calib-${id}`)).getByRole('button')).toBeDisabled()
+    }
+    await act(async () => {})
+    expect(posts()).toEqual([])
+  })
+
+  it('calibration_starts_in_normal_mode', () => {
+    setup()
+    expect(within(screen.getByTestId('calib-accel')).getByRole('button')).toBeEnabled()
+  })
+
+  it('the_reboot_is_refused_in_monitor_mode', async () => {
+    setMonitorMode(true)
+    const { posts } = setup()
+    await expect(rebootVehicle(1)).rejects.toThrow(dict.monitorModeHint)
+    expect(posts()).toEqual([])
   })
 })

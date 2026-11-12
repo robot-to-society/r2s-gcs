@@ -1,4 +1,5 @@
 import type { Finding, MissionFrame, MissionStats, MissionTransfer, VehicleKind, VehicleState } from '../../shared/api/types'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import { FRAMES } from './cmds'
 import { ItemEditor } from './ItemEditor'
@@ -64,6 +65,8 @@ interface Props {
 /** Right panel after the prototype: ミッション settings, selection editor, サマリ, write / save buttons. */
 export function MissionSidebar(p: Props) {
   const { draft, selectedItems, dict } = p
+  const monitor = useMonitorMode()
+  const hint = monitor ? dict.monitorModeHint : undefined
   const m = draft.mission
   const only = selectedItems.length === 1 ? selectedItems[0] : undefined
   const hostSurvey = only ? surveyAt(draft, only.uid) : null
@@ -177,10 +180,10 @@ export function MissionSidebar(p: Props) {
       </div>
       <div className="hair-t" style={{ display: 'grid', gap: 8, padding: 12 }}>
         <div className="mission-io">
-          <button type="button" className="btn btn-lg btn-primary" disabled={draft.items.length === 0 || p.sysid === null || p.busy} onClick={p.onUpload}>
+          <button type="button" className="btn btn-lg btn-primary" disabled={monitor || draft.items.length === 0 || p.sysid === null || p.busy} title={hint} onClick={p.onUpload}>
             {dict.mWrite}
           </button>
-          <button type="button" className="btn btn-lg" disabled={!p.canRead} onClick={p.onRead}>
+          <button type="button" className="btn btn-lg" disabled={monitor || !p.canRead} title={hint} onClick={p.onRead}>
             {p.readLabel ?? dict.mRead}
           </button>
         </div>

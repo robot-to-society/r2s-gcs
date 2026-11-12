@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { EMPTY_CHANGES } from './changes'
+import { ChangeSet } from './ChangeSet'
 import { ParamsTab } from './ParamsTab'
 import type { ParamRow } from './search'
 
@@ -18,5 +20,34 @@ describe('ParamsTab bitmask rows', () => {
     fireEvent.click(screen.getByRole('button', { name: '適用' }))
     expect(onChange).toHaveBeenCalledWith('LOG_BITMASK', 7)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('params in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('write_and_refresh_are_disabled_values_still_listed', () => {
+    setMonitorMode(true)
+    const dict = t('ja')
+    const onRefresh = vi.fn()
+    const onWrite = vi.fn(async () => {})
+    const changes = new Map([['ATC_RAT_RLL_P', 0.2]])
+    render(
+      <>
+        <ParamsTab rows={[plain]} total={1} progress={null} query="" changes={EMPTY_CHANGES} busy={false} dict={dict} onQuery={() => {}} onRefresh={onRefresh} onChange={() => {}} />
+        <ChangeSet changes={changes} entries={new Map()} meta={{}} results={null} armed={false} downloading={false} busy={false} error={null} dict={dict} onClear={() => {}} onClearAll={() => {}} onWrite={onWrite} />
+      </>,
+    )
+    expect(screen.getByText('FENCE_ALT_MAX')).toBeInTheDocument()
+    const refresh = screen.getByRole('button', { name: dict.paramRefresh })
+    const write = screen.getByRole('button', { name: dict.paramWrite })
+    for (const b of [refresh, write]) {
+      expect(b).toBeDisabled()
+      expect(b).toHaveAttribute('title', dict.monitorModeHint)
+    }
+    fireEvent.click(refresh)
+    fireEvent.click(write)
+    expect(onRefresh).not.toHaveBeenCalled()
+    expect(onWrite).not.toHaveBeenCalled()
   })
 })

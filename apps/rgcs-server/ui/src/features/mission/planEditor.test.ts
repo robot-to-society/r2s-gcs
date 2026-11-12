@@ -67,3 +67,27 @@ describe('usePlanEditor read', () => {
     expect(hook.result.current.status?.ok).toBe(true)
   })
 })
+
+describe('usePlanEditor in monitor mode', () => {
+  afterEach(async () => {
+    pending.length = 0
+    localStorage.removeItem('rgcs.planTab')
+    ;(await import('../../shared/api/monitorMode')).setMonitorMode(false)
+  })
+
+  it('write_read_and_alt_max_never_reach_the_api_in_monitor_mode', async () => {
+    const api = await import('./api')
+    const { setMonitorMode } = await import('../../shared/api/monitorMode')
+    vi.clearAllMocks()
+    const { hook } = setup()
+    setMonitorMode(true)
+    act(() => hook.result.current.write())
+    act(() => hook.result.current.read())
+    act(() => hook.result.current.setAltMax(100))
+    expect(api.writeFence).not.toHaveBeenCalled()
+    expect(api.writeRally).not.toHaveBeenCalled()
+    expect(api.readFence).not.toHaveBeenCalled()
+    expect(api.readRally).not.toHaveBeenCalled()
+    expect(api.setFenceAltMax).not.toHaveBeenCalled()
+  })
+})

@@ -2,6 +2,7 @@
 // its slot, why a plan does not suit it, the write status, the battery estimate and its own
 // 書き込む. The card is a drop target (`data-drop`) and a tap target; the filled slot drags.
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, MouseEvent, ReactNode } from 'react'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { VehicleState } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
 import { KindIcon } from '../../shared/ui/KindIcon'
@@ -97,6 +98,7 @@ function Slot({ view, dragProps, onUnassign, dict }: Pick<VehicleCardProps, 'vie
 }
 
 function Foot({ view, onWrite, dict }: Pick<VehicleCardProps, 'view' | 'onWrite' | 'dict'>) {
+  const monitor = useMonitorMode()
   const { v } = view
   return (
     <div className="as-vfoot">
@@ -113,7 +115,7 @@ function Foot({ view, onWrite, dict }: Pick<VehicleCardProps, 'view' | 'onWrite'
         </span>
       )}
       {view.writable && (
-        <button type="button" className="btn btn-sm as-write" aria-label={dict.asWriteTo.replace('{name}', v.name)} {...own(() => onWrite(v.sysid))}>
+        <button type="button" className="btn btn-sm as-write" aria-label={dict.asWriteTo.replace('{name}', v.name)} disabled={monitor} title={monitor ? dict.monitorModeHint : undefined} {...own(() => onWrite(v.sysid))}>
           <IconUpload size={14} />
           {dict.asWrite}
         </button>

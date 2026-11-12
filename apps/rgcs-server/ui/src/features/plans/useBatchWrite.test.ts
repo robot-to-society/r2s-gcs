@@ -1,11 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mission, VehicleState } from '../../shared/api/types'
 import { appendWaypoint, emptyDraft, toMission } from '../mission/model'
 import { INITIAL_MISSION_UI, loaded } from '../mission/store'
 import { addRow, assign, emptyWorkspace, type Workspace } from './model'
 import { BatchStore } from './batchStore'
 import type { SheetLine } from './BatchWriteSheet'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { useBatchWrite } from './useBatchWrite'
 
 const api = vi.hoisted(() => ({
@@ -107,5 +108,36 @@ describe('useBatchWrite', () => {
     expect(api.uploadSavedMission).toHaveBeenCalledTimes(2)
     expect([...again.result.current.sheet!.states.values()].map((s) => s.phase)).toEqual(['done', 'done'])
     expect(again.result.current.canWrite).toBe(true)
+  })
+})
+
+describe('useBatchWrite in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('batch_write_refused_in_monitor_mode', async () => {
+    setMonitorMode(true)
+    const vehicles = new Map([[1, vehicle(1)], [2, vehicle(2)]])
+    const store = new BatchStore()
+    const { result } = renderHook(() => useBatchWrite(workspace(), vehicles, vi.fn(), store))
+    act(() => result.current.open(BOARD))
+    // no sheet opens, and the vehicle is not asked for its fence / rally
+    expect(result.current.sheet).toBeNull()
+    expect(api.readFence).not.toHaveBeenCalled()
+    expect(api.readRally).not.toHaveBeenCalled()
+    await act(async () => result.current.write(jobsOf(BOARD)))
+    expect(api.validateMission).not.toHaveBeenCalled()
+    expect(api.uploadSavedMission).not.toHaveBeenCalled()
+    expect(api.uploadMission).not.toHaveBeenCalled()
+    expect(api.writeFence).not.toHaveBeenCalled()
+  })
+
+  it('assigning_still_works', async () => {
+    setMonitorMode(true)
+    const put = vi.fn(async (sysid: number, planId: number | null) => ({ sysid, plan_id: planId, assigned_by: 'op', assigned_at: 1, written: null }))
+    const { AssignmentStore } = await import('../assign/store')
+    const store = new AssignmentStore({ list: async () => [], put }, { pushLocalResult: vi.fn() })
+    await store.set(1, 10)
+    expect(put).toHaveBeenCalledWith(1, 10)
+    expect(store.getState().get(1)?.plan_id).toBe(10)
   })
 })

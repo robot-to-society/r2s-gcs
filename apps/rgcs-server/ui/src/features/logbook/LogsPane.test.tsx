@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Flight, FlightLog, LogFetchProgress } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { LogsPane } from './LogsPane'
 
 /** 2026-12-05 10:00 JST. */
@@ -102,5 +103,24 @@ describe('LogsPane', () => {
     expect(headers['X-Requested-With']).toBe('rgcs')
     expect(call?.init?.body).toBe(file)
     await waitFor(() => expect(screen.getAllByTestId('log-row')).toHaveLength(2))
+  })
+})
+
+describe('LogsPane in monitor mode', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    setMonitorMode(false)
+  })
+
+  it('does_not_list_fc_logs_in_monitor_mode', async () => {
+    setMonitorMode(true)
+    const { calls } = setup()
+    // stored logs, upload and attach stay
+    await waitFor(() => expect(screen.getAllByTestId('log-row')).toHaveLength(1))
+    expect(screen.queryByRole('button', { name: '一覧を取得' })).toBeNull()
+    expect(screen.getByText(t('ja').monitorModeHint)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ファイルをアップロード' })).toBeInTheDocument()
+    expect(calls.some((c) => c.url.endsWith('/logs/fc'))).toBe(false)
+    expect(calls.some((c) => c.url.endsWith('/logs/fetch'))).toBe(false)
   })
 })

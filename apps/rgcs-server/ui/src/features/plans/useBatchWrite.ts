@@ -2,6 +2,7 @@
 // §5.4 / §5.5), kept out of MissionView. Missing rows are not compared. The assignment board
 // opens the sheet with its lines (2026-10-31 §7): saved plans, fence → rally → mission.
 import { useEffect, useMemo, useRef } from 'react'
+import { isMonitorMode } from '../../shared/api/monitorMode'
 import type { Mission, VehicleState } from '../../shared/api/types'
 import { readFence, readRally, uploadMission, uploadSavedMission, validateMission, writeFence, writeRally } from '../mission/api'
 import { leftovers, runBatch, type BatchDeps, type BatchJob } from './batch'
@@ -59,7 +60,7 @@ export function useBatchWrite(ws: Workspace, vehicles: Vehicles, onVerified: OnV
 
   /** Opens the sheet for `picked`; not while a batch runs (its sheet stays) and not for nothing. */
   const open = (picked: readonly SheetLine[]) => {
-    if (busy() || picked.length === 0) return
+    if (isMonitorMode() || busy() || picked.length === 0) return
     const id = store.nextSession()
     store.update(() => ({ session: id, lines: picked, leftovers: null, states: new Map(), running: false }))
     void leftovers(picked, { fence: readFence, rally: readRally }).then((left) => store.patch(id, (s) => ({ ...s, leftovers: left })))
@@ -73,7 +74,7 @@ export function useBatchWrite(ws: Workspace, vehicles: Vehicles, onVerified: OnV
   /** Refused while a batch runs; the running flag is set before the first await. */
   const write = async (jobs: readonly BatchJob[]) => {
     const current = store.getState()
-    if (current === null || current.running) return
+    if (isMonitorMode() || current === null || current.running) return
     const id = current.session
     store.patch(id, (s) => ({ ...s, running: true }))
     try {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Dict } from '../../shared/i18n'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import { IconClose } from '../../shared/ui/icons'
 
 interface Target {
@@ -18,6 +19,7 @@ interface Props {
 
 /** 機体に書き込む with several vehicles connected: pick which ones get the mission. */
 export function UploadTargets({ vehicles, target, dict, onWrite, onClose }: Props) {
+  const monitor = useMonitorMode()
   const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set(target === null ? [] : [target]))
   const toggle = (sysid: number) => setPicked((s) => (s.has(sysid) ? new Set([...s].filter((x) => x !== sysid)) : new Set([...s, sysid])))
   const chosen = vehicles.map((v) => v.sysid).filter((id) => picked.has(id))
@@ -50,7 +52,7 @@ export function UploadTargets({ vehicles, target, dict, onWrite, onClose }: Prop
         ))}
       </ul>
       <div className="up-foot">
-        <button type="button" className="btn btn-primary" disabled={chosen.length === 0} onClick={() => onWrite(chosen)}>
+        <button type="button" className="btn btn-primary" disabled={monitor || chosen.length === 0} title={monitor ? dict.monitorModeHint : undefined} onClick={() => onWrite(chosen)}>
           {dict.upWriteN.replace('{n}', String(chosen.length))}
         </button>
       </div>

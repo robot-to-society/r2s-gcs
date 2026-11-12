@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { UploadTargets } from './UploadTargets'
 
 const dict = t('ja')
@@ -27,5 +28,25 @@ describe('UploadTargets', () => {
     render(<UploadTargets vehicles={vehicles} target={1} dict={dict} onWrite={vi.fn()} onClose={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'すべて解除' }))
     expect(screen.getByRole('button', { name: '0 機に書き込む' })).toBeDisabled()
+  })
+})
+
+describe('UploadTargets in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('write_buttons_disabled_in_monitor_mode', () => {
+    setMonitorMode(true)
+    const onWrite = vi.fn()
+    render(<UploadTargets vehicles={vehicles} target={2} dict={dict} onWrite={onWrite} onClose={vi.fn()} />)
+    const write = screen.getByRole('button', { name: '1 機に書き込む' })
+    expect(write).toBeDisabled()
+    expect(write).toHaveAttribute('title', dict.monitorModeHint)
+    fireEvent.click(write)
+    expect(onWrite).not.toHaveBeenCalled()
+  })
+
+  it('write_button_enabled_in_normal_mode', () => {
+    render(<UploadTargets vehicles={vehicles} target={2} dict={dict} onWrite={vi.fn()} onClose={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '1 機に書き込む' })).toBeEnabled()
   })
 })

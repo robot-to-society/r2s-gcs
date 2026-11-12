@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { Mission } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
+import { isMonitorMode } from '../../shared/api/monitorMode'
 import { hhmmss } from '../../shared/format/time'
 import { planLibraryChanged } from '../assign/usePlanLibrary'
 import { openMission } from '../plans/usePlanSet'
@@ -85,7 +86,7 @@ export function useMissionIo(store: MissionStore, plans: PlanSetStore, sysid: nu
 
   /** Writes the plan to `targets` (default: the mission's vehicle) one after another; a saved, clean plan by its id (the written plan is recorded). */
   const upload = async (targets: readonly number[] = sysid === null ? [] : [sysid]) => {
-    if (targets.length === 0) return
+    if (targets.length === 0 || isMonitorMode()) return
     const ui = store.getState()
     const mission = toMission(ui.history.present)
     const savedId = ui.dirty ? null : ui.savedId
@@ -100,7 +101,7 @@ export function useMissionIo(store: MissionStore, plans: PlanSetStore, sysid: nu
 
   /** Reads `from` (default: the target); the mission opens assigned to that vehicle. */
   const download = async (from: number | null = sysid) => {
-    if (from === null) return
+    if (from === null || isMonitorMode()) return
     store.update((u) => setBusy(u, 'downloading'))
     try {
       const m = await downloadMission(from)

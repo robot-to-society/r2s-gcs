@@ -2,6 +2,7 @@
 // session from the `calibration` frames, motor test and ESC calibration behind a props-off switch.
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../../shared/api/client'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { CalibKind, CalibRecord, CalibStatus, VehicleState } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
 import { pickParams } from '../flightpath/usePathParams'
@@ -22,6 +23,7 @@ interface Props {
 const message = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : String(e))
 
 export function CalibTab({ sysid, vehicle, session, dict }: Props) {
+  const monitor = useMonitorMode()
   const [records, setRecords] = useState<readonly CalibRecord[]>([])
   const [frame, setFrame] = useState<Readonly<Record<string, number>>>({})
   const [open, setOpen] = useState<CalibKind | null>(null)
@@ -78,11 +80,11 @@ export function CalibTab({ sysid, vehicle, session, dict }: Props) {
     setError(null)
     reload()
   }
-  const locked = vehicle?.armed === true
+  const locked = vehicle?.armed === true || monitor
   const latest = new Map(records.map((r) => [r.kind, r]))
   return (
     <div className="maint-body calib-body">
-      {locked && <div className="t3 sev-warn calib-note">{dict.calArmed}</div>}
+      {monitor ? <div className="t3 sev-warn calib-note">{dict.monitorModeHint}</div> : locked && <div className="t3 sev-warn calib-note">{dict.calArmed}</div>}
       <div className="calib-grid">
         {calibKinds(vehicle?.kind ?? null, (frame.Q_ENABLE ?? 0) >= 1).map((kind) => (
           <CalibCard
