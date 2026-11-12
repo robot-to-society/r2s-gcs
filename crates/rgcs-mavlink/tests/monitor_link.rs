@@ -136,13 +136,13 @@ fn decode(bytes: Vec<u8>) -> Vec<MavMessage> {
 
 #[tokio::test]
 async fn monitor_tcp_link_sends_nothing() {
-    let (got, router, inspector) = run_against_peer(LinkMode::Monitor, Duration::from_secs(3), true).await;
+    let (got, router, inspector) =
+        run_against_peer(LinkMode::Monitor, Duration::from_millis(4500), false).await;
     assert_eq!(got.len(), 0, "monitor link wrote {} bytes", got.len());
     assert!(router.lock().await.state(1).is_some());
-    assert!(inspector
-        .rows(inspector.now_ms())
-        .iter()
-        .all(|r| r.dir == InspectorDir::Rx));
+    let rows = inspector.rows(inspector.now_ms());
+    assert!(!rows.is_empty());
+    assert!(rows.iter().all(|r| r.dir == InspectorDir::Rx));
 }
 
 #[tokio::test]

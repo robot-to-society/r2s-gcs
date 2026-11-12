@@ -344,6 +344,30 @@ fn next_header(link: &mut LinkState) -> MavHeader {
 mod tests {
     use super::*;
 
+    #[tokio::test]
+    async fn transmit_blocks_every_frame_in_monitor_mode() {
+        use tokio::io::AsyncReadExt;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("tcpout:{}", listener.local_addr().unwrap());
+        let (conn, accepted) =
+            tokio::join!(mavlink::connect_async::<MavMessage>(&address), listener.accept());
+        let conn: Conn = Arc::from(conn.unwrap());
+        let (mut peer, _) = accepted.unwrap();
+        let inspector = crate::inspector::Inspector::default();
+        let mut link = LinkState {
+            mode: LinkMode::Monitor,
+            inspector: inspector.clone(),
+            ..LinkState::default()
+        };
+        let msg = MavMessage::HEARTBEAT(mavlink::dialects::ardupilotmega::HEARTBEAT_DATA::DEFAULT);
+        assert_eq!(transmit(&conn, &mut link, &msg).await, Transmit::Blocked);
+        assert_eq!(link.sequence, 0);
+        assert!(inspector.rows(inspector.now_ms()).is_empty());
+        let mut buf = [0u8; 64];
+        let read = tokio::time::timeout(Duration::from_millis(300), peer.read(&mut buf)).await;
+        assert!(read.is_err(), "monitor transmit wrote to the socket");
+    }
+
     #[test]
     fn only_transmit_touches_the_socket() {
         let src = include_str!("connection.rs");
