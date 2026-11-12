@@ -16,6 +16,8 @@
 #   scripts/dev.sh --sitl 1 --quadplane --plane --rover  # one of each: copter, VTOL, plane, rover
 #   scripts/dev.sh --docker ...  # SITL in Docker containers (scripts/sitl-docker.sh build once);
 #                             # no native ArduPilot build needed. Same ports, SYSIDs and homes.
+#   scripts/dev.sh --monitor ...  # monitor mode: never transmit, listen for Mission Planner's MAVLink
+#                             # forward on udp 0.0.0.0:14552; with --no-sitl the forward is the only link.
 #
 # Env overrides: SITL_DOCKER=1 (= --docker), ARDUPILOT_DIR, SITL_HOME (lat,lon,alt,yaw), SITL_SPEEDUP, SITL_COUNT, RGCS_PORT, UI_PORT,
 #   QUADPLANE_HOME (the QuadPlane's own home, lat,lon,alt,yaw).
@@ -57,6 +59,7 @@ QUADPLANE=0
 PLANE=0
 ROVER=0
 DOCKER="${SITL_DOCKER:-0}"
+MONITOR=0
 ARGS=("$@")
 for ((i = 0; i < ${#ARGS[@]}; i++)); do
   arg="${ARGS[$i]}"
@@ -70,6 +73,7 @@ for ((i = 0; i < ${#ARGS[@]}; i++)); do
     --plane) PLANE=1 ;;
     --rover) ROVER=1 ;;
     --docker) DOCKER=1 ;;
+    --monitor) MONITOR=1 ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
@@ -184,7 +188,9 @@ fi
 CONFIG="$DEV_DIR/config.toml"
 {
   echo "listen = \"127.0.0.1:$RGCS_PORT\""
-  if [ "$SITL_COUNT" -gt 1 ] || [ "$EXTRAS" -gt 0 ]; then
+  if [ "$MONITOR" = 1 ] && [ "$START_SITL" = 0 ]; then
+    echo 'mavlink_url = ""'
+  elif [ "$SITL_COUNT" -gt 1 ] || [ "$EXTRAS" -gt 0 ]; then
     echo "mavlink_url = \"udpin:127.0.0.1:$RELAY_SERVER_PORT\""
   else
     echo "mavlink_url = \"tcp:127.0.0.1:$SITL_PORT\""
@@ -196,6 +202,12 @@ CONFIG="$DEV_DIR/config.toml"
   if [ "$MODE" = "built" ]; then echo "ui_dir = \"$UI_DIR/dist\""; fi
   # Machine-local additions (git-ignored, e.g. [[basemaps]] with imagery under your own terms).
   if [ -f "$DEV_DIR/config.local.toml" ]; then echo ''; cat "$DEV_DIR/config.local.toml"; fi
+  if [ "$MONITOR" = 1 ]; then
+    echo ''
+    echo '[monitor]'
+    echo 'enabled = true'
+    echo 'forward_listen = "0.0.0.0:14552"'
+  fi
   # AI chat stays off in dev (no LLM calls). Keep [ai] last: TOML keys after it belong to it.
   echo ''
   echo '[ai]'
