@@ -37,7 +37,7 @@ export interface BatchOpts {
   readonly mode?: string
 }
 
-export const NEEDS_ONE_CONFIRM: ReadonlySet<BatchAction> = new Set<BatchAction>(['arm', 'takeoff'])
+export const NEEDS_ONE_CONFIRM: ReadonlySet<BatchAction> = new Set<BatchAction>(['arm', 'disarm', 'takeoff'])
 
 function armSkip(action: BatchAction, v: VehicleState): SkipWhy | null {
   if (action === 'arm') return v.armed ? 'armed' : null

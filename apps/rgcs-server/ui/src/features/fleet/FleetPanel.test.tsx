@@ -44,6 +44,17 @@ describe('FleetPanel', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('disarm asks once like arm and runs only on execute', () => {
+    const { onRun } = setup([v(1), v(2)])
+    fireEvent.click(screen.getByRole('button', { name: 'ディスアーム' }))
+    const dialog = screen.getByRole('dialog')
+    expect(onRun).not.toHaveBeenCalled()
+    expect(within(dialog).getByRole('button', { name: '実行' })).toHaveClass('btn-danger')
+    fireEvent.click(within(dialog).getByRole('button', { name: '実行' }))
+    expect(onRun).toHaveBeenCalledTimes(1)
+    expect(onRun.mock.calls[0][0].action).toBe('disarm')
+  })
+
   it('takeoff is disabled for an invalid altitude', () => {
     setup([v(1)])
     for (const value of ['', '0', '-5']) {

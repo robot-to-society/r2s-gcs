@@ -108,7 +108,7 @@ describe('planBatch', () => {
     expect(skips(p)).toEqual([[2, 'disarmed']])
   })
 
-  it('only arm and takeoff need one confirm', () => {
-    expect([...NEEDS_ONE_CONFIRM]).toEqual(['arm', 'takeoff'])
+  it('arm, disarm and takeoff need one confirm', () => {
+    expect([...NEEDS_ONE_CONFIRM]).toEqual(['arm', 'disarm', 'takeoff'])
   })
 })

@@ -13,6 +13,8 @@ const LIVE_DEPS: FleetDeps = { confirm: requestConfirm, send: sendCommand }
 export interface UseFleetBatchOpts {
   readonly results: readonly CommandResult[]
   readonly entries: readonly LogEntry[]
+  /** Whether the fleet panel is showing; the batch is dropped whenever it is not. */
+  readonly open: boolean
   readonly deps?: FleetDeps
 }
 
@@ -22,7 +24,7 @@ export interface UseFleetBatch {
   readonly reset: () => void
 }
 
-export function useFleetBatch({ results, entries, deps = LIVE_DEPS }: UseFleetBatchOpts): UseFleetBatch {
+export function useFleetBatch({ results, entries, open, deps = LIVE_DEPS }: UseFleetBatchOpts): UseFleetBatch {
   const [rows, setRows] = useState<readonly BatchRow[]>([])
   // onQueued matches rows by sysid, so answers of an older batch must never reach a newer one.
   const generation = useRef(0)
@@ -45,6 +47,11 @@ export function useFleetBatch({ results, entries, deps = LIVE_DEPS }: UseFleetBa
     generation.current += 1
     setRows([])
   }, [])
+  useEffect(() => {
+    if (open) return
+    generation.current += 1
+    setRows((rs) => (rs.length === 0 ? rs : []))
+  }, [open])
   useEffect(() => {
     setRows((rs) => settleRows(rs, results, (sysid) => prearmReasons(entries, sysid, Date.now())[0] ?? null))
   }, [results, entries, rows])

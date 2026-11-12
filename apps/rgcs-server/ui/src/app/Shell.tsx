@@ -119,16 +119,13 @@ export function Shell({ me, lang }: Props) {
     if (trackMinutes !== undefined) tracksStore.setKeepMinutes(trackMinutes)
   }, [trackMinutes])
   const list = [...vehicles.values()].sort((a, b) => a.sysid - b.sysid)
-  const batch = useFleetBatch({ results, entries: log.entries })
+  const fleetPanelOpen = view === 'ops' && sel.multi && mapUi.aside === 'full'
+  const batch = useFleetBatch({ results, entries: log.entries, open: fleetPanelOpen })
   const [batchConfirmOpen, setBatchConfirmOpen] = useState(false)
   const now = useNow()
   const problems = useMemo(() => (sel.multi ? problemMap(list, log.entries, now, failedIds(batch.rows)) : undefined), [sel.multi, list, log.entries, now, batch.rows])
-  const fleetPanelOpen = view === 'ops' && sel.multi && mapUi.aside === 'full'
-  const closeFleetPanel = () => {
-    sel.collapseSelection()
-    batch.reset()
-  }
-  useEscapeWhile(sel.multi && !batchConfirmOpen && modal.kind === NO_MODAL.kind && !runner.confirm && !fleet, closeFleetPanel)
+  const closeFleetPanel = () => sel.collapseSelection()
+  useEscapeWhile(fleetPanelOpen && !batchConfirmOpen && modal.kind === NO_MODAL.kind && !runner.confirm && !fleet, closeFleetPanel)
   const names = new Map(list.map((v) => [v.sysid, v.name]))
   const homes = useMemo(() => vehicleHomes(vehicles, vehicleMissions), [vehicles, vehicleMissions])
   useLogHistory(link)

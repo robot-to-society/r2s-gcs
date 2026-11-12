@@ -34,7 +34,7 @@ interface Props {
   entries: readonly LogEntry[]
 }
 function setup(deps: FleetDeps, initial: Props = { results: [], entries: [] }) {
-  return renderHook((p: Props) => useFleetBatch({ ...p, deps }), { initialProps: initial })
+  return renderHook((p: Props & { open?: boolean }) => useFleetBatch({ open: true, ...p, deps }), { initialProps: initial as Props & { open?: boolean } })
 }
 
 describe('useFleetBatch', () => {
@@ -96,6 +96,33 @@ describe('useFleetBatch', () => {
     releases[1]()
     await flush()
     expect(h.result.current.rows[0]).toMatchObject({ status: 'sent', id: 102 })
+  })
+})
+
+describe('useFleetBatch closing the panel', () => {
+  it('rows are cleared when the panel closes by any cause', async () => {
+    const { deps } = fakeDeps()
+    const h = setup(deps)
+    act(() => h.result.current.run(plan(1)))
+    await flush()
+    expect(h.result.current.rows).toHaveLength(1)
+    h.rerender({ results: [], entries: [], open: false })
+    expect(h.result.current.rows).toEqual([])
+    h.rerender({ results: [res(101, 1, true)], entries: [], open: true })
+    expect(h.result.current.rows).toEqual([])
+  })
+
+  it('an answer that arrives after the close leaves the rows empty', async () => {
+    const releases: Array<() => void> = []
+    const send = vi.fn(() => new Promise((resolve) => releases.push(() => resolve({ status: 'queued', id: 101 }))))
+    const deps = { confirm: vi.fn(async () => ({ confirm_token: 't' })) as never, send: send as never }
+    const h = setup(deps)
+    act(() => h.result.current.run(plan(1)))
+    h.rerender({ results: [], entries: [], open: false })
+    releases[0]()
+    await flush()
+    h.rerender({ results: [res(101, 1, true)], entries: [], open: true })
+    expect(h.result.current.rows).toEqual([])
   })
 })
 
