@@ -114,4 +114,13 @@ describe('FleetPanel', () => {
     expect(screen.getByText('denied')).toBeInTheDocument()
     expect(screen.getByText('アーム済み')).toBeInTheDocument()
   })
+
+  it('reports the confirmation opening and closing', () => {
+    const onConfirmChange = vi.fn()
+    setup([v(1, { armed: false })], { onConfirmChange })
+    fireEvent.click(screen.getByRole('button', { name: 'アーム' }))
+    expect(onConfirmChange).toHaveBeenLastCalledWith(true)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(onConfirmChange).toHaveBeenLastCalledWith(false)
+  })
 })

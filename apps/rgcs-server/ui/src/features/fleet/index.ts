@@ -1,3 +1,6 @@
 export { FleetPanel } from './FleetPanel'
 export { BatchConfirm } from './BatchConfirm'
 export { BatchResults, skipText } from './BatchResults'
+export { problemMap } from './health'
+export { failedIds } from './results'
+export { useNow } from './useNow'

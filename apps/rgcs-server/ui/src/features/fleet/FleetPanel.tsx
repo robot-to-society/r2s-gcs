@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { VehicleState } from '../../shared/api/types'
 import { cmdLabel, type Dict } from '../../shared/i18n'
 import { IconClose, IconHouse, IconLand, IconPause, IconPower, IconPowerOff, IconTakeoff } from '../../shared/ui/icons'
@@ -18,6 +18,8 @@ export interface FleetPanelProps {
   readonly dict: Dict
   readonly onRun: (plan: BatchPlan) => void
   readonly onClose: () => void
+  /** The batch confirmation opened (true) or closed (false); the Esc rule of the shell needs it. */
+  readonly onConfirmChange?: (open: boolean) => void
   /** Monitor mode: every action is off, with this as the reason. */
   readonly disabledReason?: string
 }
@@ -98,10 +100,13 @@ function PickedList({ vehicles, problems, dict }: Pick<FleetPanelProps, 'vehicle
 }
 
 /** Batch actions for the picked vehicles; arm and takeoff go through one confirmation. */
-export function FleetPanel({ vehicles, problems, rows, dict, onRun, onClose, disabledReason }: FleetPanelProps) {
+export function FleetPanel({ vehicles, problems, rows, dict, onRun, onClose, onConfirmChange, disabledReason }: FleetPanelProps) {
   const [alt, setAlt] = useState(String(TAKEOFF_ALT_DEFAULT))
   const [pickedMode, setMode] = useState('')
   const [pending, setPending] = useState<BatchPlan | null>(null)
+  const confirmOpen = pending !== null
+  useEffect(() => onConfirmChange?.(confirmOpen), [confirmOpen, onConfirmChange])
+  useEffect(() => () => onConfirmChange?.(false), [onConfirmChange])
   const modes = commonModes(vehicles)
   const mode = modes.includes(pickedMode) ? pickedMode : (modes[0] ?? '')
   const disabled = disabledReason !== undefined

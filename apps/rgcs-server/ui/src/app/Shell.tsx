@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { authStore } from '../features/auth/store'
 import { CommandDock, ConfirmDialog, FleetConfirm, fleetSkipped, fleetTargets, type Skipped, localResult, useCommandRunner, type RunResult } from '../features/commands'
 import { EMPTY_PENDING, cameraErrorText, clearPending, markPending, sendCameraCommand, type PendingState } from '../features/camera'
@@ -32,6 +32,9 @@ import { panelSysid, togglePin } from './pin'
 import { useCameraSettingsFlow } from './useCameraSettingsFlow'
 import { roiStart, roiStop, runButtonAction, useActiveRoiName } from './roiActions'
 import { usePlace } from './usePlace'
+import { useSelection } from './selection'
+import { useEscapeWhile, useFleetBatch } from './useFleetBatch'
+import { FleetPanel, failedIds, problemMap, useNow } from '../features/fleet'
 import { executeProposal } from './aiExecute'
 
 function formatClock(d: Date, lang: Lang): string {
@@ -57,7 +60,7 @@ interface Props {
 /** The signed-in application: header, stage with floating panels, footer. */
 export function Shell({ me, lang }: Props) {
   const dict = t(lang)
-  const { vehicles: liveVehicles, link, log, cameras, videoSources, roi, deadman, missionProgress, missionTransfers, vehicleMissions, paramProgress, flightDrafts, logFetch, calibration, network } = useVehicles()
+  const { vehicles: liveVehicles, link, log, cameras, videoSources, roi, deadman, missionProgress, missionTransfers, vehicleMissions, paramProgress, flightDrafts, logFetch, calibration, network, results } = useVehicles()
   // AI 緊急介入: a vehicle with an active alert gets the warn visual on the map marker and the list dot
   const guard = useGuardAlerts()
   const vehicles = useMemo(() => guardedVehicles(liveVehicles, guard.active), [liveVehicles, guard.active])
@@ -74,7 +77,9 @@ export function Shell({ me, lang }: Props) {
       alive = false
     }
   }, [])
-  const [selected, setSelected] = useState<number | null>(null)
+  const exists = useCallback((sysid: number) => vehicles.has(sysid), [vehicles])
+  const sel = useSelection(exists)
+  const { selected, setSelected } = sel
   // 詳細パネルのピン: the panel stays on this vehicle while the selection moves
   const [pinned, setPinned] = useState<number | null>(null)
   const { view, setView, navView, nav, aiOpen, closeAi } = usePlace()
@@ -114,6 +119,16 @@ export function Shell({ me, lang }: Props) {
     if (trackMinutes !== undefined) tracksStore.setKeepMinutes(trackMinutes)
   }, [trackMinutes])
   const list = [...vehicles.values()].sort((a, b) => a.sysid - b.sysid)
+  const batch = useFleetBatch({ results, entries: log.entries })
+  const [batchConfirmOpen, setBatchConfirmOpen] = useState(false)
+  const now = useNow()
+  const problems = useMemo(() => (sel.multi ? problemMap(list, log.entries, now, failedIds(batch.rows)) : undefined), [sel.multi, list, log.entries, now, batch.rows])
+  const fleetPanelOpen = view === 'ops' && sel.multi && mapUi.aside === 'full'
+  const closeFleetPanel = () => {
+    sel.collapseSelection()
+    batch.reset()
+  }
+  useEscapeWhile(sel.multi && !batchConfirmOpen && modal.kind === NO_MODAL.kind && !runner.confirm && !fleet, closeFleetPanel)
   const names = new Map(list.map((v) => [v.sysid, v.name]))
   const homes = useMemo(() => vehicleHomes(vehicles, vehicleMissions), [vehicles, vehicleMissions])
   useLogHistory(link)
@@ -347,6 +362,9 @@ export function Shell({ me, lang }: Props) {
             aside={mapUi.aside}
             onToggleAside={() => mapUiStore.update(toggleAside)}
             onSelect={setSelected}
+            picked={sel.picked}
+            onToggle={sel.toggleSelected}
+            problems={problems}
             onFollow={(sysid) => mapUiStore.update((s) => (s.follow === sysid ? clearFollow(s) : setFollow(s, sysid)))}
             following={mapUi.follow}
             onFleet={view === 'ops' ? (command) => setFleet({ command, targets: fleetTargets(list), skipped: fleetSkipped(list) }) : undefined}
@@ -423,6 +441,9 @@ export function Shell({ me, lang }: Props) {
           )}
           {wpGo && view === 'ops' && (
             <WpGoPopover at={wpGo} vehicle={vehicles.get(wpGo.sysid)} dict={dict} onSend={runner.pick} onClose={() => setWpGo(null)} />
+          )}
+          {fleetPanelOpen && (
+            <FleetPanel vehicles={list.filter((v) => sel.picked.has(v.sysid))} problems={problems ?? new Map()} rows={batch.rows} dict={dict} onRun={batch.run} onClose={closeFleetPanel} onConfirmChange={setBatchConfirmOpen} />
           )}
           {fleet && (
             <FleetConfirm
