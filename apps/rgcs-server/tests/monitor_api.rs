@@ -93,7 +93,7 @@ async fn read_only_gets_answer_from_the_cache_without_waiting() {
     seed_copter(&state, 1, COPTER_STABILIZE, false, false).await;
     let normal_cookie = login(&normal).await;
     let stored = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let _fake = fake_vehicle_mission(link, state.missions.clone(), 1, stored.clone(), FakeMode::Normal);
+    let _fake = fake_vehicle_mission(link, state.missions.clone(), 1, stored, FakeMode::Normal);
     let plan = serde_json::to_value(rgcs_core::demo20()).unwrap();
     let put = req(
         Method::PUT,
@@ -103,9 +103,11 @@ async fn read_only_gets_answer_from_the_cache_without_waiting() {
     );
     assert_eq!(call(&normal, put).await.0, StatusCode::OK);
     assert!(state.missions.known(1).is_some());
-    let written = stored.lock().unwrap().len();
-
-    let app = rgcs_server::app::build(state.with_monitor_mode(true), None);
+    // The monitor-mode app gets its own outgoing queue that no fake consumes: any frame
+    // sent to the vehicle stays visible in `probe`.
+    let (probe_tx, mut probe) = tokio::sync::mpsc::channel(16);
+    let state = state.with_outgoing(probe_tx).with_monitor_mode(true);
+    let app = rgcs_server::app::build(state, None);
     let cookie = login(&app).await;
     for path in [
         "/api/vehicles/1/params/pick?names=WPNAV_SPEED",
@@ -120,11 +122,7 @@ async fn read_only_gets_answer_from_the_cache_without_waiting() {
     let (status, body, _) = call(&app, known).await;
     assert_eq!(status, StatusCode::OK);
     assert!(body["data"].is_null());
-    assert_eq!(
-        stored.lock().unwrap().len(),
-        written,
-        "nothing reached the fake vehicle"
-    );
+    assert!(probe.try_recv().is_err(), "a frame was sent to the vehicle");
 }
 
 #[tokio::test]
