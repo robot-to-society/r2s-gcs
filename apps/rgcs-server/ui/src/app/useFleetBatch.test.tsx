@@ -1,8 +1,11 @@
-import { act, fireEvent, renderHook } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { CommandResult, LogEntry, VehicleState } from '../shared/api/types'
 import type { FleetDeps } from '../features/commands/fleet'
 import type { BatchPlan } from '../features/fleet/plan'
+import { useState } from 'react'
+import { FleetPanel } from '../features/fleet'
+import { t } from '../shared/i18n'
 import { useEscapeWhile, useFleetBatch } from './useFleetBatch'
 
 const veh = (sysid: number) => ({ sysid, name: `UAV-0${sysid}` }) as VehicleState
@@ -97,7 +100,7 @@ describe('useFleetBatch', () => {
 })
 
 describe('useEscapeWhile', () => {
-  it('Esc with the batch confirm open closes the confirm only', () => {
+  it('Esc is delivered only while active', () => {
     const fn = vi.fn()
     const h = renderHook(({ on }) => useEscapeWhile(on, fn), { initialProps: { on: false } })
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -105,5 +108,27 @@ describe('useEscapeWhile', () => {
     h.rerender({ on: true })
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(fn).toHaveBeenCalledTimes(1)
+  })
+})
+
+/** FleetPanel + the real BatchConfirm, with the Esc rule wired the way Shell wires it. */
+function Host({ collapse }: { collapse: () => void }) {
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  useEscapeWhile(!confirmOpen, collapse)
+  const vs = [{ ...veh(1), kind: 'copter', armed: false, link: 'ok', mode: 'GUIDED' }] as VehicleState[]
+  return <FleetPanel vehicles={vs} problems={new Map()} rows={[]} dict={t('ja')} onRun={() => {}} onClose={() => {}} onConfirmChange={setConfirmOpen} />
+}
+
+describe('Esc with the batch confirm open', () => {
+  it('closes the confirm only; a second Esc collapses the selection', () => {
+    const collapse = vi.fn()
+    render(<Host collapse={collapse} />)
+    fireEvent.click(screen.getByRole('button', { name: 'アーム' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(collapse).not.toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(collapse).toHaveBeenCalledTimes(1)
   })
 })
