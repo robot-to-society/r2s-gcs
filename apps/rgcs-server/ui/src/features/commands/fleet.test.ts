@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../shared/api/client'
 import type { VehicleState } from '../../shared/api/types'
-import { fleetSkipped, fleetTargets, runFleet } from './fleet'
+import { fleetSkipped, fleetTargets, runBatch, runFleet } from './fleet'
 
 const v = (sysid: number, link: VehicleState['link'] = 'ok', armed = true) => ({ sysid, name: `UAV-0${sysid}`, link, armed }) as VehicleState
 
@@ -62,6 +62,27 @@ describe('runFleet', () => {
     expect(await runFleet({ cmd: 'disarm' }, [1, 2], { confirm, send })).toEqual([
       { sysid: 1, ok: false, message: 'offline' },
       { sysid: 2, ok: true },
+    ])
+  })
+})
+
+describe('runBatch', () => {
+  it('sends each vehicle its own command and confirms only those that need it', async () => {
+    const confirm = vi.fn(async () => ({ confirm_token: 'tok', expires_in: 30 }))
+    const send = vi.fn(async (sysid: number) => ({ id: sysid * 10 }))
+    const results = await runBatch(
+      [
+        { sysid: 1, command: { cmd: 'arm' } },
+        { sysid: 2, command: { cmd: 'set_mode', args: { mode: 'QLAND' } } },
+      ],
+      { confirm, send },
+    )
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(confirm).toHaveBeenCalledWith(1, 'arm')
+    expect(send).toHaveBeenCalledWith(2, { cmd: 'set_mode', args: { mode: 'QLAND' } }, undefined)
+    expect(results).toEqual([
+      { sysid: 1, ok: true, id: 10 },
+      { sysid: 2, ok: true, id: 20 },
     ])
   })
 })

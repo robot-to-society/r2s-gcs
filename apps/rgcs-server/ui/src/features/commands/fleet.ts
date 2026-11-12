@@ -14,6 +14,8 @@ export interface FleetResult {
   readonly sysid: number
   readonly ok: boolean
   readonly message?: string
+  /** The queued command id, once the server accepted it. */
+  readonly id?: number
 }
 
 /** Armed vehicles with a link, by sysid. */
@@ -41,14 +43,26 @@ async function one(command: VehicleCommand, sysid: number, deps: FleetDeps): Pro
   try {
     const token = REQUIRES_CONFIRM.has(command.cmd) ? (await deps.confirm(sysid, command.cmd)).confirm_token : undefined
     const r = await runCommand(sysid, command, token, deps.send)
-    if (r.kind === 'queued') return { sysid, ok: true }
+    if (r.kind === 'queued') return { sysid, ok: true, id: r.id }
     return { sysid, ok: false, message: r.kind === 'error' ? r.message : (r.message ?? 'confirm_required') }
   } catch (e) {
     return { sysid, ok: false, message: e instanceof Error ? e.message : String(e) }
   }
 }
 
-/** `onEach` reports every vehicle as soon as it settles; a slow one never holds the others. */
-export function runFleet(command: VehicleCommand, sysids: readonly number[], deps: FleetDeps, onEach?: (r: FleetResult) => void): Promise<FleetResult[]> {
-  return Promise.all(sysids.map((s) => one(command, s, deps).then((r) => (onEach?.(r), r))))
+export interface BatchJob {
+  readonly sysid: number
+  readonly command: VehicleCommand
+}
+
+/** One command per vehicle; `onEach` reports every vehicle as soon as it settles; a slow one never holds the others. */
+export function runBatch(jobs: readonly BatchJob[], deps: FleetDeps, onEach?: (r: FleetResult) => void): Promise<FleetResult[]> {
+  return Promise.all(jobs.map((j) => one(j.command, j.sysid, deps).then((r) => (onEach?.(r), r))))
+}
+
+/** The same command to every vehicle; results carry no queued id (use runBatch for that). */
+export async function runFleet(command: VehicleCommand, sysids: readonly number[], deps: FleetDeps, onEach?: (r: FleetResult) => void): Promise<FleetResult[]> {
+  const strip = ({ id: _id, ...rest }: FleetResult): FleetResult => rest
+  const results = await runBatch(sysids.map((sysid) => ({ sysid, command })), deps, onEach && ((r) => onEach(strip(r))))
+  return results.map(strip)
 }
