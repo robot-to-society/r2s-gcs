@@ -16,6 +16,8 @@ export interface UseFleetBatchOpts {
   /** Whether the fleet panel is showing; the batch is dropped whenever it is not. */
   readonly open: boolean
   readonly deps?: FleetDeps
+  /** The refusal text shown per vehicle in monitor mode (the UI language). */
+  readonly monitorHint?: string
 }
 
 export interface UseFleetBatch {
@@ -24,7 +26,7 @@ export interface UseFleetBatch {
   readonly reset: () => void
 }
 
-export function useFleetBatch({ results, entries, open, deps = LIVE_DEPS }: UseFleetBatchOpts): UseFleetBatch {
+export function useFleetBatch({ results, entries, open, deps = LIVE_DEPS, monitorHint }: UseFleetBatchOpts): UseFleetBatch {
   const [rows, setRows] = useState<readonly BatchRow[]>([])
   // onQueued matches rows by sysid, so answers of an older batch must never reach a newer one.
   const generation = useRef(0)
@@ -39,9 +41,9 @@ export function useFleetBatch({ results, entries, open, deps = LIVE_DEPS }: UseF
         const command = cmdOf.get(r.sysid)
         if (!r.ok && command) vehicleStore.pushLocalResult({ ...localResult(r.sysid, command, r.message ?? ''), id: -Date.now() - r.sysid })
       }
-      void runBatch(plan.targets.map((t) => ({ sysid: t.vehicle.sysid, command: t.command })), deps, onEach)
+      void runBatch(plan.targets.map((t) => ({ sysid: t.vehicle.sysid, command: t.command })), monitorHint === undefined ? deps : { ...deps, monitorHint }, onEach)
     },
-    [deps],
+    [deps, monitorHint],
   )
   const reset = useCallback(() => {
     generation.current += 1

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import type { AiAck, CameraCommand, CameraSnapshot } from '../../shared/api/types'
+import { isMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import { vehicleStore } from '../vehicles/store'
 import { clickAction } from './clickAction'
@@ -34,7 +35,8 @@ export function useOverlayClicks({ sysid, camera, boxPx, dict, onCommand, videoR
     return () => clearTimeout(id)
   }, [preview])
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (!camera) return
+    // monitor mode: a click would select / measure on the camera; nothing is sent or logged
+    if (!camera || isMonitorMode()) return
     const layer = e.currentTarget
     const b = layer.getBoundingClientRect()
     const rect = measureRect(layer, videoRef.current, knownStream(camera.state.stream))

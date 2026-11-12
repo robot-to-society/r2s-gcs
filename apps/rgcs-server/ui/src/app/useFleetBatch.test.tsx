@@ -159,3 +159,21 @@ describe('Esc with the batch confirm open', () => {
     expect(collapse).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('useFleetBatch monitor hint', () => {
+  it('the default live deps refuse in the UI language without sending', async () => {
+    const { setMonitorMode } = await import('../shared/api/monitorMode')
+    const { vehicleStore } = await import('../features/vehicles/store')
+    const push = vi.spyOn(vehicleStore, 'pushLocalResult')
+    setMonitorMode(true)
+    try {
+      const h = renderHook(() => useFleetBatch({ results: [], entries: [], open: true, monitorHint: 'HINT' }))
+      act(() => h.result.current.run(plan(1)))
+      await flush()
+      expect(push).toHaveBeenCalledWith(expect.objectContaining({ sysid: 1, ok: false, reason: expect.stringContaining('HINT') }))
+    } finally {
+      setMonitorMode(false)
+      push.mockRestore()
+    }
+  })
+})

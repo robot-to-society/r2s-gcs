@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { CameraCaps, CameraCommand, CameraState, GimbalMode, RoiTarget, VideoMode, ZoomCaps } from '../../shared/api/types'
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { Dict } from '../../shared/i18n'
 import { IconCamera, IconCrosshair, IconGear, IconMinus, IconPlus } from '../../shared/ui/icons'
 import { zoomText } from '../camera'
@@ -29,6 +30,8 @@ const GIMBAL_LABEL: Record<GimbalMode, keyof Dict> = { lock: 'gimbalLock', follo
 
 /** Prototype `.cam-bar .bar`: everything is gated by the camera's caps. */
 export function CamBar({ caps, state, pending, dict, onCommand, onSettings, roi }: Props) {
+  const monitor = useMonitorMode()
+  const off = monitor ? dict.monitorModeHint : undefined
   const recording = state.recording === 'recording'
   const modeLabel: Record<VideoMode, string> = { rgb: 'RGB', thermal: 'IR', side_by_side: dict.sbs }
   const showRoi = roi !== undefined && caps.roi !== 'none' && roi.targets.some(isSet)
@@ -36,28 +39,28 @@ export function CamBar({ caps, state, pending, dict, onCommand, onSettings, roi 
     <div className="cam-bar">
       <div className="g-ctl bar">
         {caps.record && (
-          <button type="button" className={`rec-btn${recording ? ' on' : ''}`} aria-label={dict.record} title={dict.record} aria-pressed={recording} disabled={pending} onClick={() => onCommand({ cmd: recording ? 'record_stop' : 'record_start' })}>
+          <button type="button" className={`rec-btn${recording ? ' on' : ''}`} aria-label={dict.record} title={off ?? dict.record} aria-pressed={recording} disabled={pending || monitor} onClick={() => onCommand({ cmd: recording ? 'record_stop' : 'record_start' })}>
             <span className="rdot" />
           </button>
         )}
         {caps.photo && (
-          <button type="button" className="rec-btn" aria-label={dict.photo} title={dict.photo} onClick={() => onCommand({ cmd: 'photo' })}>
+          <button type="button" className="rec-btn" aria-label={dict.photo} title={off ?? dict.photo} disabled={monitor} onClick={() => onCommand({ cmd: 'photo' })}>
             <IconCamera />
           </button>
         )}
-        {caps.zoom && <ZoomControl caps={caps.zoom} zoom={state.zoom} dict={dict} onCommand={onCommand} />}
+        {caps.zoom && <ZoomControl caps={caps.zoom} zoom={state.zoom} dict={dict} off={off} onCommand={onCommand} />}
         {caps.video_modes.length > 1 && (
-          <Seg label={dict.videoType} width={172} items={caps.video_modes.map((m) => ({ key: m, label: modeLabel[m], on: (state.video_mode ?? 'rgb') === m, pick: () => onCommand({ cmd: 'video_mode', args: { mode: m } }) }))} />
+          <Seg label={dict.videoType} width={172} off={off} items={caps.video_modes.map((m) => ({ key: m, label: modeLabel[m], on: (state.video_mode ?? 'rgb') === m, pick: () => onCommand({ cmd: 'video_mode', args: { mode: m } }) }))} />
         )}
         {caps.gimbal && caps.gimbal.modes.length > 0 && (
-          <Seg label={dict.gimbalMode} width={196} items={caps.gimbal.modes.map((m) => ({ key: m, label: dict[GIMBAL_LABEL[m]], on: state.gimbal_mode === m, pick: () => onCommand({ cmd: 'gimbal_mode', args: { mode: m } }) }))} />
+          <Seg label={dict.gimbalMode} width={196} off={off} items={caps.gimbal.modes.map((m) => ({ key: m, label: dict[GIMBAL_LABEL[m]], on: state.gimbal_mode === m, pick: () => onCommand({ cmd: 'gimbal_mode', args: { mode: m } }) }))} />
         )}
         {caps.gimbal?.center && (
-          <button type="button" className="btn-icon" aria-label={dict.centerGimbal} title={dict.centerGimbal} onClick={() => onCommand({ cmd: 'gimbal_center', args: { mode: 'one_key_reset' } })}>
+          <button type="button" className="btn-icon" aria-label={dict.centerGimbal} title={off ?? dict.centerGimbal} disabled={monitor} onClick={() => onCommand({ cmd: 'gimbal_center', args: { mode: 'one_key_reset' } })}>
             <IconCrosshair size={20} />
           </button>
         )}
-        {caps.ai_tracking && <AiTrackButton state={state} dict={dict} onCommand={onCommand} />}
+        {caps.ai_tracking && <AiTrackButton state={state} dict={dict} off={off} onCommand={onCommand} />}
         <button type="button" className="btn-icon" aria-label={dict.cameraSettings} title={dict.cameraSettings} onClick={onSettings}>
           <IconGear size={18} />
         </button>
@@ -68,12 +71,12 @@ export function CamBar({ caps, state, pending, dict, onCommand, onSettings, roi 
 }
 
 /** Prototype 785: AI追跡 toggles a centre box (200 px, like the joystick) / cancel; RGB only. */
-function AiTrackButton({ state, dict, onCommand }: { readonly state: CameraState; readonly dict: Dict; readonly onCommand: (cmd: CameraCommand) => void }) {
+function AiTrackButton({ state, dict, off, onCommand }: { readonly state: CameraState; readonly dict: Dict; readonly off: string | undefined; readonly onCommand: (cmd: CameraCommand) => void }) {
   const tracking = state.track !== null
   const rgb = (state.video_mode ?? 'rgb') === 'rgb'
   const toggle = () => onCommand(tracking ? { cmd: 'ai_cancel' } : { cmd: 'ai_select_box', args: { x: 0.5, y: 0.5, box_px: AI_CENTRE_BOX_PX } })
   return (
-    <button type="button" className={`btn btn-sm${tracking ? ' on' : ''}`} aria-pressed={tracking} disabled={!rgb} title={rgb ? undefined : dict.camErr_rgb_only} onClick={toggle}>
+    <button type="button" className={`btn btn-sm${tracking ? ' on' : ''}`} aria-pressed={tracking} disabled={!rgb || off !== undefined} title={off ?? (rgb ? undefined : dict.camErr_rgb_only)} onClick={toggle}>
       {dict.aiTrack}
     </button>
   )
@@ -86,13 +89,13 @@ interface SegItem {
   readonly pick: () => void
 }
 
-function Seg({ label, width, items }: { readonly label: string; readonly width: number; readonly items: readonly SegItem[] }) {
+function Seg({ label, width, off, items }: { readonly label: string; readonly width: number; readonly off: string | undefined; readonly items: readonly SegItem[] }) {
   const current = Math.max(0, items.findIndex((i) => i.on))
   return (
     <div className={`seg n${items.length}`} role="group" aria-label={label} style={{ width }}>
       <span className="lens" style={{ transform: `translateX(${current * 100}%)` }} />
       {items.map((i) => (
-        <button key={i.key} type="button" className={i.on ? 'on' : ''} onClick={i.pick}>
+        <button key={i.key} type="button" className={i.on ? 'on' : ''} disabled={off !== undefined} title={off} onClick={i.pick}>
           {i.label}
         </button>
       ))}
@@ -104,11 +107,13 @@ interface ZoomProps {
   readonly caps: ZoomCaps
   readonly zoom: number
   readonly dict: Dict
+  /** Monitor mode: the reason every control is off. */
+  readonly off: string | undefined
   readonly onCommand: (cmd: CameraCommand) => void
 }
 
 /** − / slider (log for ×, linear for %) / + / value. The slider sends one `zoom_absolute` when released, not one per pixel. */
-function ZoomControl({ caps, zoom, dict, onCommand }: ZoomProps) {
+function ZoomControl({ caps, zoom, dict, off, onCommand }: ZoomProps) {
   const { max, absolute, step, unit } = caps
   const [dragPos, setDragPos] = useState<number | null>(null)
   const commit = () => {
@@ -120,15 +125,15 @@ function ZoomControl({ caps, zoom, dict, onCommand }: ZoomProps) {
   return (
     <div className="zoom">
       {step && (
-        <button type="button" className="btn-icon sm" aria-label={dict.zoomOut} title={dict.zoomOut} onClick={() => onCommand({ cmd: 'zoom_step', args: { steps: -1 } })}>
+        <button type="button" className="btn-icon sm" aria-label={dict.zoomOut} title={off ?? dict.zoomOut} disabled={off !== undefined} onClick={() => onCommand({ cmd: 'zoom_step', args: { steps: -1 } })}>
           <IconMinus />
         </button>
       )}
       {absolute && (
-        <input type="range" min={0} max={ZOOM_SLIDER_MAX} aria-label={dict.zoom} title={dict.zoom} value={dragPos ?? zoomToPos(zoom, max, unit)} onChange={(e) => setDragPos(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+        <input type="range" min={0} max={ZOOM_SLIDER_MAX} aria-label={dict.zoom} title={off ?? dict.zoom} disabled={off !== undefined} value={dragPos ?? zoomToPos(zoom, max, unit)} onChange={(e) => setDragPos(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
       )}
       {step && (
-        <button type="button" className="btn-icon sm" aria-label={dict.zoomIn} title={dict.zoomIn} onClick={() => onCommand({ cmd: 'zoom_step', args: { steps: 1 } })}>
+        <button type="button" className="btn-icon sm" aria-label={dict.zoomIn} title={off ?? dict.zoomIn} disabled={off !== undefined} onClick={() => onCommand({ cmd: 'zoom_step', args: { steps: 1 } })}>
           <IconPlus />
         </button>
       )}

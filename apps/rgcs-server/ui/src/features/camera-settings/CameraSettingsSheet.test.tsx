@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CameraCaps, CameraProfile, CameraState } from '../../shared/api/types'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { DEFAULT_PROFILE } from '../gimbal-joystick'
 import { DEFAULT_ROI_CONTROL, emptyTargets } from '../roi'
 import { CameraSettingsSheet } from './CameraSettingsSheet'
@@ -215,5 +216,27 @@ describe('CameraSettingsSheet', () => {
     expect(screen.queryByLabelText('エンコード')).not.toBeInTheDocument()
     expect(screen.queryByText('ARM で自動録画')).not.toBeInTheDocument()
     expect(screen.getByText(dict.camNoneNote)).toBeInTheDocument()
+  })
+})
+
+describe('CameraSettingsSheet in monitor mode', () => {
+  afterEach(() => setMonitorMode(false))
+
+  it('center and sync clock are disabled with the hint', () => {
+    setMonitorMode(true)
+    const onCenter = vi.fn()
+    const onSyncClock = vi.fn()
+    render(<CameraSettingsSheet {...base} profile={profile({ kind: 'siyi_mt11' })} onSave={() => {}} onCenter={onCenter} onSyncClock={onSyncClock} />)
+    const sync = screen.getByRole('button', { name: dict.syncNow })
+    expect(sync).toBeDisabled()
+    expect(sync).toHaveAttribute('title', '監視モードのため操作できません')
+    fireEvent.click(sync)
+    fireEvent.click(screen.getByRole('button', { name: '操作' }))
+    const center = screen.getByRole('button', { name: dict.centerGimbal })
+    expect(center).toBeDisabled()
+    expect(center).toHaveAttribute('title', '監視モードのため操作できません')
+    fireEvent.click(center)
+    expect(onCenter).not.toHaveBeenCalled()
+    expect(onSyncClock).not.toHaveBeenCalled()
   })
 })

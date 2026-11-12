@@ -4,6 +4,7 @@ import type { CameraCaps, CameraProfile, CameraState, RoiStatus, RoiTarget, Vehi
 import { cameraProfileStore } from '../camera/profileStore'
 import { vehicleStore } from '../vehicles/store'
 import { t } from '../../shared/i18n'
+import { setMonitorMode } from '../../shared/api/monitorMode'
 import { emptyTargets } from '../roi/schema'
 
 const stats: ((l: { rtt: number | null; jitter: number | null }) => void)[] = []
@@ -50,6 +51,8 @@ const setup = (over: { caps?: CameraCaps; state?: CameraState; roi?: RoiStatus }
 }
 
 describe('Cockpit', () => {
+  afterEach(() => setMonitorMode(false))
+
   it('shows the vehicle pills, the mini map and a restore button', () => {
     const p = setup()
     expect(screen.getByText('UAV-01')).toBeInTheDocument()
@@ -58,6 +61,23 @@ describe('Cockpit', () => {
     expect(screen.getByTestId('mini-map')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
     expect(p.onRestore).toHaveBeenCalledOnce()
+  })
+
+  it('camera bar controls are disabled in monitor mode (the gear stays)', () => {
+    setMonitorMode(true)
+    const ai: CameraCaps = { ...mt11, ai_tracking: { box_select: true, point_select: true, candidates: true } }
+    const p = setup({ caps: ai })
+    const bar = document.querySelector('.cam-bar .bar') as HTMLElement
+    const gear = screen.getByRole('button', { name: t('ja').cameraSettings })
+    const controls = Array.from(bar.querySelectorAll('button, input')).filter((e) => e !== gear)
+    expect(controls.length).toBeGreaterThan(8)
+    for (const c of controls) {
+      expect(c).toBeDisabled()
+      expect(c).toHaveAttribute('title', '監視モードのため操作できません')
+      fireEvent.click(c)
+    }
+    expect(p.onCommand).not.toHaveBeenCalled()
+    expect(gear).toBeEnabled()
   })
 
   it('sends record, photo, zoom steps, video type, gimbal mode and center from the bar', () => {
@@ -217,6 +237,17 @@ describe('Cockpit', () => {
       fireEvent.click(overlay(), { clientX: 640, clientY: 360 })
       expect(p.onCommand).toHaveBeenCalledWith({ cmd: 'ai_select_box', args: { x: 0.5, y: 0.5, box_px: 100 } })
       expect(document.querySelector('.cockpit-overlay .trk')).not.toBeNull()
+    })
+
+    it('monitor mode ignores overlay clicks: nothing sent, no log, no preview', () => {
+      setMonitorMode(true)
+      const push = vi.spyOn(vehicleStore, 'pushLocalResult')
+      const p = setup({ caps: ai, state: known })
+      fireEvent.click(overlay(), { clientX: 640, clientY: 360 })
+      fireEvent.click(overlay(), { clientX: 320, clientY: 180, altKey: true })
+      expect(p.onCommand).not.toHaveBeenCalled()
+      expect(push).not.toHaveBeenCalled()
+      expect(document.querySelector('.cockpit-overlay .trk')).toBeNull()
     })
 
     it('Alt+click in IR measures the point', () => {

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { authStore } from '../features/auth/store'
 import { CommandDock, ConfirmDialog, FleetConfirm, fleetSkipped, fleetTargets, type Skipped, localResult, useCommandRunner, type RunResult } from '../features/commands'
-import { EMPTY_PENDING, cameraErrorText, clearPending, markPending, sendCameraCommand, type PendingState } from '../features/camera'
+import { EMPTY_PENDING, clearPending, type PendingState } from '../features/camera'
+import { runCameraCommand } from './cameraCommand'
 import { CameraSettingsSheet } from '../features/camera-settings'
 import { PresentSettings } from '../features/present-settings'
 import { GuardBanner, GuardSettingsSheet, cancelGuardAlert, guardedVehicles, useGuardAlerts, useGuardEnabled, webAudioTone } from '../features/guard'
@@ -126,7 +127,7 @@ export function Shell({ me, lang }: Props) {
   }, [trackMinutes])
   const list = [...vehicles.values()].sort((a, b) => a.sysid - b.sysid)
   const fleetPanelOpen = view === 'ops' && sel.multi && mapUi.aside === 'full'
-  const batch = useFleetBatch({ results, entries: log.entries, open: fleetPanelOpen })
+  const batch = useFleetBatch({ results, entries: log.entries, open: fleetPanelOpen, monitorHint: dict.monitorModeHint })
   const [batchConfirmOpen, setBatchConfirmOpen] = useState(false)
   const now = useNow()
   const problems = useMemo(() => (sel.multi ? problemMap(list, log.entries, now, failedIds(batch.rows)) : undefined), [sel.multi, list, log.entries, now, batch.rows])
@@ -152,13 +153,7 @@ export function Shell({ me, lang }: Props) {
     setMaxVideo(sysid)
     setView('video')
   }
-  const cameraCommand = (sysid: number, cmd: CameraCommand) => {
-    setPending((p) => markPending(p, sysid, cmd.cmd, Date.now()))
-    sendCameraCommand(sysid, cmd).catch((e: unknown) => {
-      setPending((p) => clearPending(p, sysid))
-      vehicleStore.pushLocalResult({ id: -Date.now(), sysid, cmd: `camera:${cmd.cmd}`, ok: false, reason: cameraErrorText(e, dict), ts: Date.now() })
-    })
-  }
+  const cameraCommand = (sysid: number, cmd: CameraCommand) => runCameraCommand(sysid, cmd, { dict, setPending })
   const focusVehicle = (sysid: number) => {
     setSelected(sysid)
     setView('ops')

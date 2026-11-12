@@ -1,3 +1,4 @@
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { GimbalInputProfile } from '../../shared/api/types'
 import { axisFnLabel, buttonFnLabel } from './fnLabels'
 import type { Dict } from '../../shared/i18n'
@@ -18,6 +19,7 @@ const BUTTONS = [0, 1, 2, 3, 4, 5, 6, 7]
 
 /** Prototype 操作 tab: device row, 軸の割当 table, ボタンの割当 table, speed sliders. */
 export function InputTab({ draft, issue, gamepadIds, onChange, onCenter, dict }: Props) {
+  const monitor = useMonitorMode()
   const axis = (i: number) => draft.axes.find((a) => a.axis === i) ?? { axis: i, fn: 'none' as const, deadzone: 0.08, invert: false, scale: 1 }
   const setAxis = (i: number, patch: Partial<GimbalInputProfile['axes'][number]>) => {
     const next = { ...axis(i), ...patch }
@@ -119,7 +121,7 @@ export function InputTab({ draft, issue, gamepadIds, onChange, onCenter, dict }:
         {speed(dict.maxPanSpeed, 'max_pan_speed')}
         {speed(dict.maxTiltSpeed, 'max_tilt_speed')}
       </div>
-      <button type="button" className="btn" onClick={onCenter}>
+      <button type="button" className="btn" disabled={monitor} title={monitor ? dict.monitorModeHint : undefined} onClick={onCenter}>
         {dict.centerGimbal}
       </button>
       {issue && <span className="danger settings-issue">{issue.path}: {issue.message}</span>}

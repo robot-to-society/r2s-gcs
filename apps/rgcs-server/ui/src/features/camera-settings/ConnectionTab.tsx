@@ -1,3 +1,4 @@
+import { useMonitorMode } from '../../shared/api/monitorMode'
 import type { CameraState, VideoSourceMode } from '../../shared/api/types'
 import type { Dict } from '../../shared/i18n'
 import { clockDanger, clockText, sdDanger, sdText } from '../camera/mediaFormat'
@@ -119,6 +120,7 @@ const dangerStyle = (on: boolean) => (on ? { color: 'var(--danger)' } : undefine
 
 /** The `.inset .kv` status box: connection, firmware, SD card, camera clock + 今すぐ同期. */
 function StatusBox({ cameraState, canSync, onSyncClock, dict }: StatusProps) {
+  const monitor = useMonitorMode()
   const fw = cameraState?.firmware
   const storage = cameraState?.storage
   const clock = cameraState?.clock
@@ -136,7 +138,7 @@ function StatusBox({ cameraState, canSync, onSyncClock, dict }: StatusProps) {
         <span>{dict.camClock}</span>
         <span className="row" style={{ gap: 10 }}>
           <span style={dangerStyle(clockDanger(clock))}>{clockText(clock, dict)}</span>
-          <button type="button" className="btn btn-sm" disabled={!canSync} onClick={onSyncClock}>
+          <button type="button" className="btn btn-sm" disabled={!canSync || monitor} title={monitor ? dict.monitorModeHint : undefined} onClick={onSyncClock}>
             {dict.syncNow}
           </button>
         </span>
