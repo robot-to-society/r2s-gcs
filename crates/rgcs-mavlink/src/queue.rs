@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use mavlink::dialects::ardupilotmega::{MavCmd, MavMessage, MavResult};
-use rgcs_core::{SysId, VehicleCommand, VehicleKind};
+use rgcs_core::{SysId, VehicleCommand, VehicleKind, VtolState};
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tracing::{debug, warn};
 
@@ -60,6 +60,8 @@ pub struct QueuedCommand {
     pub kind: VehicleKind,
     /// A plane that hovers (QuadPlane); with `mode` it picks how a takeoff is sent.
     pub vtol: bool,
+    /// A QuadPlane's flight regime when the command was queued; picks how a pause is sent.
+    pub vtol_state: VtolState,
     /// The vehicle's flight mode when the command was queued.
     pub mode: String,
     pub cmd: VehicleCommand,
@@ -86,6 +88,7 @@ async fn execute(
     let frame = Frame {
         kind: job.kind,
         vtol: job.vtol,
+        vtol_state: job.vtol_state,
         mode: &job.mode,
     };
     let steps = match encode_steps(&job.cmd, &frame, job.sysid) {
@@ -184,6 +187,7 @@ mod tests {
                 sysid: 1,
                 kind: VehicleKind::Copter,
                 vtol: false,
+                vtol_state: VtolState::Unknown,
                 mode: "STABILIZE".into(),
                 cmd,
                 done: tx,

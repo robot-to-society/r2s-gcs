@@ -38,12 +38,17 @@ pub fn takeoff_steps(frame: &Frame, alt_rel: f32, target: u8) -> Result<Vec<Enco
 mod tests {
     use crate::command::{encode_steps, EncodeError, Encoded, Frame};
     use mavlink::dialects::ardupilotmega::{MavCmd, MavMessage};
-    use rgcs_core::{VehicleCommand, VehicleKind};
+    use rgcs_core::{VehicleCommand, VehicleKind, VtolState};
 
     const TAKEOFF_30: VehicleCommand = VehicleCommand::Takeoff { alt_rel: 30.0 };
 
     fn frame(kind: VehicleKind, vtol: bool, mode: &str) -> Frame<'_> {
-        Frame { kind, vtol, mode }
+        Frame {
+            kind,
+            vtol,
+            vtol_state: VtolState::Unknown,
+            mode,
+        }
     }
 
     /// (command, param1, param2, param7) of each step.

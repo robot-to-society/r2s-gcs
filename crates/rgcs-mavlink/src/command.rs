@@ -5,15 +5,19 @@ use mavlink::dialects::ardupilotmega::{
     LOG_REQUEST_DATA_DATA, LOG_REQUEST_END_DATA, LOG_REQUEST_LIST_DATA, PARAM_REQUEST_LIST_DATA,
     PARAM_REQUEST_READ_DATA, PARAM_SET_DATA, SET_POSITION_TARGET_GLOBAL_INT_DATA,
 };
-use rgcs_core::{VehicleCommand, VehicleKind};
+use rgcs_core::{VehicleCommand, VehicleKind, VtolState};
 
 use crate::modes::mode_number;
 
-/// The mode a "pause" means per vehicle kind (ArduCopter BRAKE, Rover HOLD, Plane LOITER).
-fn pause_mode(kind: VehicleKind) -> &'static str {
-    match kind {
+/// The mode a "pause" means per airframe: Copter BRAKE, Rover HOLD, Plane LOITER, and a
+/// QuadPlane that is hovering (or transitioning to hover) QLOITER.
+fn pause_mode(frame: &Frame) -> &'static str {
+    match frame.kind {
         VehicleKind::Copter => "BRAKE",
         VehicleKind::Rover => "HOLD",
+        VehicleKind::Plane if frame.vtol && matches!(frame.vtol_state, VtolState::Mc | VtolState::ToMc) => {
+            "QLOITER"
+        }
         VehicleKind::Plane | VehicleKind::Other => "LOITER",
     }
 }
@@ -34,6 +38,8 @@ pub struct Frame<'a> {
     pub kind: VehicleKind,
     /// A plane that hovers (QuadPlane).
     pub vtol: bool,
+    /// A QuadPlane's flight regime (hover or forward flight); `Unknown` for other vehicles.
+    pub vtol_state: VtolState,
     /// The current flight mode name.
     pub mode: &'a str,
 }
@@ -85,6 +91,7 @@ pub(crate) fn simple(target: u8, command: MavCmd, params: [f32; 7]) -> Encoded {
 pub fn encode_steps(cmd: &VehicleCommand, frame: &Frame, target: u8) -> Result<Vec<Encoded>, EncodeError> {
     match cmd {
         VehicleCommand::Takeoff { alt_rel } => crate::takeoff::takeoff_steps(frame, *alt_rel, target),
+        VehicleCommand::Pause => set_mode(target, frame.kind, pause_mode(frame)).map(|e| vec![e]),
         other => encode(other, frame.kind, target).map(|e| vec![e]),
     }
 }
@@ -94,7 +101,7 @@ pub fn encode(cmd: &VehicleCommand, kind: VehicleKind, target: u8) -> Result<Enc
     use VehicleCommand::*;
     let z = [0.0; 7];
     match cmd {
-        Pause => set_mode(target, kind, pause_mode(kind)),
+        Pause => Err(EncodeError::NotImplemented("pause needs the frame")),
         Resume | MissionResume => set_mode(target, kind, "AUTO"),
         Rtl => set_mode(target, kind, "RTL"),
         Land => set_mode(target, kind, "LAND"),
@@ -229,6 +236,7 @@ fn mav_cmd_from_u16(n: u16) -> Option<MavCmd> {
 mod tests {
     use super::*;
     use mavlink::dialects::ardupilotmega::{MavFrame, PositionTargetTypemask};
+    use rgcs_core::VtolState;
 
     #[test]
     fn guided_target_is_a_position_only_relative_alt_setpoint() {
@@ -278,14 +286,41 @@ mod tests {
         assert_eq!(params(&disarm).1, 0.0);
     }
 
+    fn pause_target(kind: VehicleKind, vtol: bool, vtol_state: VtolState) -> f32 {
+        let frame = Frame {
+            kind,
+            vtol,
+            vtol_state,
+            mode: "AUTO",
+        };
+        let steps = encode_steps(&VehicleCommand::Pause, &frame, 1).unwrap();
+        assert_eq!(steps.len(), 1);
+        params(&steps[0]).2
+    }
+
+    #[test]
+    fn pause_follows_the_airframe_and_a_quadplanes_regime() {
+        let mode = |kind, name| mode_number(kind, name).unwrap() as f32;
+        let plane = VehicleKind::Plane;
+        assert_eq!(
+            pause_target(VehicleKind::Copter, false, VtolState::Unknown),
+            mode(VehicleKind::Copter, "BRAKE")
+        );
+        assert_eq!(
+            pause_target(VehicleKind::Rover, false, VtolState::Unknown),
+            mode(VehicleKind::Rover, "HOLD")
+        );
+        assert_eq!(pause_target(plane, false, VtolState::Fw), mode(plane, "LOITER"));
+        assert_eq!(pause_target(plane, true, VtolState::Mc), mode(plane, "QLOITER"));
+        assert_eq!(pause_target(plane, true, VtolState::ToMc), mode(plane, "QLOITER"));
+        assert_eq!(pause_target(plane, true, VtolState::Fw), mode(plane, "LOITER"));
+        assert_eq!(pause_target(plane, true, VtolState::ToFw), mode(plane, "LOITER"));
+    }
+
     #[test]
     fn modes_use_the_vehicle_table() {
         let rtl = encode(&VehicleCommand::Rtl, VehicleKind::Copter, 1).unwrap();
         assert_eq!(params(&rtl), (MavCmd::MAV_CMD_DO_SET_MODE, 1.0, 6.0));
-        let hold = encode(&VehicleCommand::Pause, VehicleKind::Rover, 1).unwrap();
-        assert_eq!(params(&hold).2, 4.0);
-        let brake = encode(&VehicleCommand::Pause, VehicleKind::Copter, 1).unwrap();
-        assert_eq!(params(&brake).2, 17.0);
         let auto = encode(
             &VehicleCommand::SetMode { mode: "AUTO".into() },
             VehicleKind::Rover,

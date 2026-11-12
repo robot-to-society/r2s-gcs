@@ -5,7 +5,9 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::Json;
-use rgcs_core::{CommandResult, LinkStatus, ServerMessage, SysId, VehicleCommand, VehicleKind, VehicleState};
+use rgcs_core::{
+    CommandResult, LinkStatus, ServerMessage, SysId, VehicleCommand, VehicleKind, VehicleState, VtolState,
+};
 use rgcs_mavlink::{Outcome, QueuedCommand};
 use rgcs_store::audit::AuditInput;
 use serde::{Deserialize, Serialize};
@@ -98,14 +100,17 @@ fn takeoff_refusal(v: &VehicleState) -> Option<(StatusCode, &'static str, String
 pub const EXTENDED_SYS_STATE_ID: u32 = 245;
 
 /// A plane's takeoff waits until EXTENDED_SYS_STATE has been seen (`vtol_seen`): until then a
-/// QuadPlane reads `vtol: false` and would be sent the fixed-wing TAKEOFF mode.
+/// QuadPlane reads `vtol: false` and would be sent the fixed-wing TAKEOFF mode. A plane's pause
+/// waits for its VTOL state too: LOITER and QLOITER differ by regime.
 pub fn vtol_unknown(
     cmd: &VehicleCommand,
     v: &VehicleState,
     vtol_seen: bool,
 ) -> Option<(StatusCode, &'static str, String)> {
-    let waits = matches!(cmd, VehicleCommand::Takeoff { .. }) && v.kind == VehicleKind::Plane;
-    (waits && !vtol_seen).then(|| {
+    let plane = v.kind == VehicleKind::Plane;
+    let takeoff_waits = matches!(cmd, VehicleCommand::Takeoff { .. }) && plane && !vtol_seen;
+    let pause_waits = matches!(cmd, VehicleCommand::Pause) && plane && v.vtol_state == VtolState::Unknown;
+    (takeoff_waits || pause_waits).then(|| {
         (
             StatusCode::CONFLICT,
             "vtol_unknown",
@@ -120,6 +125,7 @@ pub fn queued(v: &VehicleState, cmd: VehicleCommand, done: oneshot::Sender<Outco
         sysid: v.sysid,
         kind: v.kind,
         vtol: v.vtol,
+        vtol_state: v.vtol_state,
         mode: v.mode.clone(),
         cmd,
         done,
@@ -339,7 +345,7 @@ fn audit_args(cmd: &VehicleCommand, proposal: Option<&str>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rgcs_core::VehicleKind;
+    use rgcs_core::{VehicleKind, VtolState};
 
     #[test]
     fn prechecks_follow_the_live_state() {
@@ -391,6 +397,31 @@ mod tests {
             vtol_unknown(&VehicleCommand::Rtl, &v, false).is_none(),
             "only takeoff waits"
         );
+    }
+
+    #[test]
+    fn plane_pause_waits_for_the_vtol_state() {
+        let with = |kind, state| {
+            let mut v = VehicleState::new(1, "FW-1");
+            v.kind = kind;
+            v.vtol_state = state;
+            v
+        };
+        let plane = with(VehicleKind::Plane, VtolState::Unknown);
+        let (status, code, _) = vtol_unknown(&VehicleCommand::Pause, &plane, true).unwrap();
+        assert_eq!((status, code), (StatusCode::CONFLICT, "vtol_unknown"));
+        let fw = with(VehicleKind::Plane, VtolState::Fw);
+        assert!(vtol_unknown(&VehicleCommand::Pause, &fw, true).is_none());
+        let copter = with(VehicleKind::Copter, VtolState::Unknown);
+        assert!(vtol_unknown(&VehicleCommand::Pause, &copter, true).is_none());
+    }
+
+    #[test]
+    fn queued_carries_the_vtol_state() {
+        let mut v = VehicleState::new(4, "VTOL-1");
+        v.vtol_state = VtolState::Mc;
+        let (done, _rx) = oneshot::channel();
+        assert_eq!(queued(&v, VehicleCommand::Pause, done).vtol_state, VtolState::Mc);
     }
 
     #[test]
