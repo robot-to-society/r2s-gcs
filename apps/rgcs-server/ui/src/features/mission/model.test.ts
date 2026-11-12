@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { appendWaypoint, emptyDraft, isTakeoff, moveItems, moveItemsTo, takeoffFor, fromMission, insertAfter, moveItem, removeItems, reorder, setAltBulk, setArc, shiftAlts, setCommand, toMission, updateItem } from './model'
+import { appendWaypoint, emptyDraft, insertCommandAfter, isTakeoff, moveItems, moveItemsTo, takeoffFor, fromMission, insertAfter, moveItem, removeItems, reorder, setAltBulk, setArc, shiftAlts, setCommand, toMission, updateItem } from './model'
 
 describe('mission draft model', () => {
+  it('a_positioned_command_in_an_empty_plan_lands_at_the_miho_airfield', () => {
+    const d = insertCommandAfter(emptyDraft(), null, 'WAYPOINT')
+    expect(d.items[0]).toMatchObject({ lat: 35.0152548, lon: 138.5309761 })
+  })
+
   it('first_point_is_takeoff_then_waypoints', () => {
     const d0 = emptyDraft()
     expect(d0.items).toEqual([])

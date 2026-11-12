@@ -1,4 +1,5 @@
 import maplibregl, { type ExpressionSpecification, type Map as MlMap, type Marker, type StyleSpecification } from 'maplibre-gl'
+import { DEFAULT_CENTER_LNGLAT } from '../../shared/geo/defaultCenter'
 import type { DemEncoding } from '../map/terrain'
 import type { FeatureCollection } from 'geojson'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -82,7 +83,7 @@ interface Props {
   readonly assign?: AssignOverlayInput | null
 }
 
-const HOME: [number, number] = [138.48029, 35.481883]
+const HOME = DEFAULT_CENTER_LNGLAT
 const FOCUS_ZOOM = 16
 /** Fits keep clear of the floating panels (left list, right editor, top bar, bottom summary). */
 const FIT_PADDING = { top: 100, bottom: 110, left: 380, right: 400 }

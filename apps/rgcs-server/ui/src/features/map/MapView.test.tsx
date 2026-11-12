@@ -195,6 +195,11 @@ describe('MapView', () => {
     addSource.mockRestore()
   })
 
+  it('opens_at_the_miho_airfield_before_any_vehicle_is_seen', () => {
+    render(<MapView vehicles={new Map()} tracks={new Map()} follow={null} selected={null} padding={pad} style={style} onDragStart={() => {}} onClick={() => {}} target={null} mission={null} missionCurrent={null} />)
+    expect((created.maps[0]!.options as { center?: unknown }).center).toEqual([138.5309761, 35.0152548])
+  })
+
   it('3d_can_tilt_down_to_near_the_ground', () => {
     render(<MapView vehicles={new Map()} tracks={new Map()} follow={null} selected={null} padding={pad} style={style} onDragStart={() => {}} onClick={() => {}} target={null} mission={null} missionCurrent={null} />)
     expect((created.maps[0]!.options as { maxPitch?: number }).maxPitch).toBe(85)

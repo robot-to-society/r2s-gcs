@@ -64,6 +64,11 @@ describe('MissionMap', () => {
     addSource.mockRestore()
   })
 
+  it('opens_at_the_miho_airfield_with_an_empty_plan', () => {
+    renderMap()
+    expect((created.maps[0]!.options as { center?: unknown }).center).toEqual([138.5309761, 35.0152548])
+  })
+
   it('3d_can_tilt_down_to_near_the_ground', () => {
     renderMap()
     expect((created.maps[0]!.options as { maxPitch?: number }).maxPitch).toBe(85)

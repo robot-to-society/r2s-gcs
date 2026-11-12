@@ -1,4 +1,5 @@
 import maplibregl, { type ExpressionSpecification, type Map as MlMap, type Marker, type StyleSpecification } from 'maplibre-gl'
+import { DEFAULT_CENTER_LNGLAT } from '../../shared/geo/defaultCenter'
 import type { DemEncoding } from './terrain'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FeatureCollection } from 'geojson'
@@ -80,7 +81,7 @@ function watchViewMoves(m: MlMap, cb: { readonly current: (() => void) | undefin
   for (const ev of ['movestart', 'rotatestart', 'pitchstart'] as const) m.on(ev, (e: { originalEvent?: unknown }) => e.originalEvent && cb.current?.())
 }
 
-const HOME: [number, number] = [138.48029, 35.481883]
+const HOME = DEFAULT_CENTER_LNGLAT
 const defaultHomeTitle = (sysid: number) => `Home #${sysid}`
 const TRACKS = 'tracks'
 const GUIDED = 'guided'
