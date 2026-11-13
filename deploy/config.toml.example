@@ -49,7 +49,8 @@ role = "standalone"
 # stream requests, no params / missions / commands) and the UI shows 監視モード. It also listens
 # on forward_listen, the target of Mission Planner's MAVLink forward (default port 14552).
 # An empty mavlink_url means "forward only"; a non-empty one is opened read-only.
-# The table is ignored unless enabled = true.
+# The table is ignored unless enabled = true. The 運用モード chosen in the app settings (admin)
+# wins over enabled once saved there; switching restarts the server.
 # [monitor]
 # enabled = false
 # forward_listen = "0.0.0.0:14552"

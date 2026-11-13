@@ -31,7 +31,23 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let config_path = std::env::var("RGCS_CONFIG").unwrap_or_else(|_| config::DEFAULT_PATH.into());
     let config = Config::load(Path::new(&config_path))?;
-    let link_plan = links::plan(&config)?;
+    let store = Store::open(&config.data_dir.join("rgcs.db")).await?;
+    // 運用モード chosen in the app settings wins over config.toml; one that cannot start
+    // (normal mode without mavlink_url) falls back to config.toml instead of a restart loop.
+    let stored_mode = store
+        .app_setting(rgcs_store::app_settings::MONITOR_MODE)
+        .await
+        .ok()
+        .flatten();
+    let chosen = rgcs_server::server_mode::with_stored_mode(config.clone(), stored_mode.as_deref());
+    let (config, link_plan) = match links::plan(&chosen) {
+        Ok(plan) => (chosen, plan),
+        Err(e) => {
+            tracing::warn!(error = %e, "stored server mode cannot start; using config.toml");
+            let plan = links::plan(&config)?;
+            (config, plan)
+        }
+    };
     info!(
         config = %config_path,
         listen = %config.listen,
@@ -40,7 +56,6 @@ async fn main() -> anyhow::Result<()> {
         "starting rgcs-server"
     );
 
-    let store = Store::open(&config.data_dir.join("rgcs.db")).await?;
     let dev_mode = store.dev_mode().await?;
     if dev_mode {
         tracing::warn!("development login admin/admin is active");
@@ -130,9 +145,19 @@ async fn main() -> anyhow::Result<()> {
     state.bring_up_configured().await;
     let _auto_record = state.spawn_background();
     let roi = state.roi.clone();
+    let restart = state.restart.clone();
     let app = app::build(state, config.ui_dir.clone());
     let listener = tokio::net::TcpListener::bind(config.listen).await?;
-    let shutdown = rgcs_server::shutdown::shutdown_signal()?;
+    let signal = rgcs_server::shutdown::shutdown_signal()?;
+    let shutdown = {
+        let restart = restart.clone();
+        async move {
+            tokio::select! {
+                _ = signal => {}
+                _ = restart.wait() => info!("server mode changed: restarting"),
+            }
+        }
+    };
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -141,5 +166,8 @@ async fn main() -> anyhow::Result<()> {
     .await?;
     // Ruling 18: every active ROI ends with speed 0 before the process exits.
     roi.shutdown_all().await;
+    if restart.requested() {
+        std::process::exit(rgcs_server::server_mode::RESTART_EXIT_CODE);
+    }
     Ok(())
 }

@@ -6,8 +6,10 @@ use crate::{Result, Store};
 
 /// Key of the 地図表示 › ジンバルを地面に投影 switch.
 pub const GIMBAL_GROUND_PROJECTION: &str = "map.gimbal_ground_projection";
-/// Key of 地図表示 › 軌跡を残す時間 (minutes, 0–120).
+/// Key of 地図表示 › 軌跡を残す時間 (minutes, 0–1440).
 pub const TRACK_MINUTES: &str = "map.track_minutes";
+/// Key of the server mode chosen in the app settings (`true` = monitor mode); wins over config.toml.
+pub const MONITOR_MODE: &str = "server.monitor_mode";
 /// Key of the RGCS MAVLink SYSID (1–255).
 pub const GCS_SYSID: &str = "mavlink.gcs_sysid";
 /// Key of the 実験機能 › AI 緊急介入 settings (JSON `GuardSettings`).

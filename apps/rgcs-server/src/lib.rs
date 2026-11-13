@@ -72,6 +72,7 @@ pub mod roi;
 pub mod roi_api;
 mod roi_native;
 mod roi_task;
+pub mod server_mode;
 pub mod sessions;
 pub mod settings;
 pub mod shutdown;

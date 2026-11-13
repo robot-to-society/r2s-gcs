@@ -82,6 +82,8 @@ pub struct AppState {
     pub monitor_mode: bool,
     /// `config.toml` listen / link / role, for the network view.
     pub network: Arc<crate::network::NetworkConfig>,
+    /// Set by a 運用モード change: `main` shuts down and exits for a restart.
+    pub restart: crate::server_mode::RestartSignal,
     /// MediaMTX reachability (network view).
     pub media: crate::media_probe::MediaProbe,
     /// Where branding files (and the database) live; `config.toml` `data_dir`.
@@ -170,6 +172,7 @@ impl AppState {
             forward_stats: rgcs_mavlink::LinkStats::default(),
             monitor_mode: false,
             network: Arc::new(crate::network::NetworkConfig::default()),
+            restart: crate::server_mode::RestartSignal::default(),
             media: crate::media_probe::MediaProbe::default(),
             gcs,
             inspector: rgcs_mavlink::Inspector::default(),

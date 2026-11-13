@@ -47,6 +47,9 @@ pub struct AppSettings {
     /// Resolved DEM encoding: `mapbox` or `terrarium`, even when 3D is off.
     pub terrain_encoding: String,
     pub mavlink: MavlinkSettings,
+    pub server: crate::server_mode::ServerModeSettings,
+    /// True in the answer to a PUT that changed 運用モード: the server restarts next.
+    pub restarting: bool,
 }
 
 /// `PUT /api/settings/app` body: only the persisted settings, each optional.
@@ -56,6 +59,8 @@ pub struct AppSettingsPut {
     pub map: Option<MapSettingsPut>,
     /// Admin only.
     pub mavlink: Option<MavlinkSettingsPut>,
+    /// Admin only; a change restarts the server.
+    pub server: Option<crate::server_mode::ServerModePut>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -102,6 +107,8 @@ async fn current(app: &AppState) -> rgcs_store::Result<AppSettings> {
         mavlink: MavlinkSettings {
             gcs_sysid: app.gcs.get(),
         },
+        server: crate::server_mode::ServerModeSettings::of(app),
+        restarting: false,
     })
 }
 
@@ -211,6 +218,13 @@ pub async fn put_app_settings(
     AuthUser(op): AuthUser,
     Json(body): Json<AppSettingsPut>,
 ) -> Response {
+    let restarting = match body.server.and_then(|s| s.monitor_mode) {
+        Some(want) => match crate::server_mode::put(&app, &op, want).await {
+            Ok(changed) => changed,
+            Err(r) => return *r,
+        },
+        None => false,
+    };
     if let Some(value) = body.mavlink.and_then(|m| m.gcs_sysid) {
         if let Err(r) = put_gcs_sysid(&app, &op, value).await {
             return *r;
@@ -247,5 +261,13 @@ pub async fn put_app_settings(
             return *r;
         }
     }
-    app_settings(State(app), AuthUser(op)).await
+    match current(&app).await {
+        Ok(s) => {
+            if restarting {
+                crate::server_mode::restart_soon(&app);
+            }
+            ok(AppSettings { restarting, ..s })
+        }
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
 }

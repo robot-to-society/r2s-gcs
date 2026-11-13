@@ -236,7 +236,21 @@ if [ "$VIDEO" = 1 ]; then
 fi
 
 echo "[dev] starting rgcs-server (config $CONFIG)"
-(cd "$ROOT" && RGCS_CONFIG="$CONFIG" exec cargo run -q -p rgcs-server) &
+# Exit 75 = the operator changed 運用モード in the app settings: start it again (systemd does
+# the same on the Pi with Restart=always).
+(
+  cd "$ROOT"
+  child=""
+  trap '[ -n "$child" ] && kill "$child" 2>/dev/null; wait; exit 0' TERM INT
+  while :; do
+    RGCS_CONFIG="$CONFIG" cargo run -q -p rgcs-server &
+    child=$!
+    wait "$child"
+    code=$?
+    [ "$code" = 75 ] || exit "$code"
+    echo "[dev] rgcs-server restarting (server mode changed)"
+  done
+) &
 PIDS+=($!)
 
 if [ "$SIYI_SIM" = 1 ]; then
