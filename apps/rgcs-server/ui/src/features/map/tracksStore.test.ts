@@ -10,6 +10,23 @@ const v = (sysid: number, lon: number, fix = 3, alt_rel = 0): VehicleState => ({
 const MIN = 60_000
 
 describe('TracksStore', () => {
+  it('seed_puts_the_server_history_before_the_live_points_without_duplicates', () => {
+    const s = new TracksStore()
+    s.setKeepMinutes(60, 10_000)
+    s.ingest(new Map([[1, v(1, 139.002, 3, 30)]]), 3_000)
+    s.ingest(new Map([[1, v(1, 139.001, 3, 20)]]), 1_500) // already in the history below
+    s.seed(new Map([[1, [[139, 36, 10, 1_000], [139.001, 36, 20, 2_000]]], [2, [[140, 36, 5, 2_500]]]]), 10_000)
+    expect(s.getState().get(1)).toEqual([[139, 36, 10, 1_000], [139.001, 36, 20, 2_000], [139.002, 36, 30, 3_000]])
+    expect(s.getState().get(2)).toEqual([[140, 36, 5, 2_500]])
+  })
+
+  it('seed_keeps_only_the_kept_minutes', () => {
+    const s = new TracksStore()
+    s.setKeepMinutes(1, 100_000)
+    s.seed(new Map([[1, [[139, 36, 10, 10_000], [139.001, 36, 20, 90_000]]]]), 100_000)
+    expect(s.getState().get(1)).toEqual([[139.001, 36, 20, 90_000]])
+  })
+
   it('accumulates positioned vehicles with altitude and time, notifying only on change', () => {
     const s = new TracksStore()
     const listener = vi.fn()

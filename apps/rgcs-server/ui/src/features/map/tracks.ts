@@ -5,8 +5,8 @@ export type Point = readonly [number, number, number, number]
 export type Track = readonly Point[]
 export type Tracks = ReadonlyMap<number, Track>
 
-/** Memory guard per vehicle (about 2 h at 10 m/s with 1 m steps is ~70 k: ample for 120 min of typical flight). */
-export const MAX_TRACK_POINTS = 20_000
+/** Memory guard per vehicle: a day of the server's 1 Hz history (86 k) plus live points. */
+export const MAX_TRACK_POINTS = 100_000
 const MIN_STEP_M = 1
 
 export interface Fix {
@@ -29,6 +29,18 @@ export function appendPoint(tracks: Tracks, sysid: number, fix: Fix): Tracks {
   if (last && metres(last, fix) < MIN_STEP_M) return tracks
   const out = new Map(tracks)
   out.set(sysid, [...prev, [fix.lon, fix.lat, fix.alt, fix.t] as const].slice(-MAX_TRACK_POINTS))
+  return out
+}
+
+/** The server history first, then the live points newer than its last one (no duplicates). */
+export function mergeHistory(live: Tracks, history: Tracks): Tracks {
+  const out = new Map<number, Track>()
+  for (const sysid of new Set([...live.keys(), ...history.keys()])) {
+    const hist = history.get(sysid) ?? []
+    const lastT = hist.at(-1)?.[3] ?? -Infinity
+    const merged = [...hist, ...(live.get(sysid) ?? []).filter((p) => p[3] > lastT)].slice(-MAX_TRACK_POINTS)
+    if (merged.length > 0) out.set(sysid, merged)
+  }
   return out
 }
 

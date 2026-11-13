@@ -14,7 +14,7 @@ export const edit3dZh: Record<keyof typeof edit3dJa, string> = {
   guidedModeTimeout: '飞行器未切换到 GUIDED，因此未发送移动',
   trackMinutes: '轨迹长度（分钟）',
   trackMinutesNote: '在运行地图（2D 与 3D）上保留最近这么多分钟的飞行轨迹；0 表示不保留',
-  trackMinutesRange: '请输入 0–120 分钟',
+  trackMinutesRange: '请输入 0–1440 分钟',
   trackMinutesSaved: '已保存',
   elevProfile: '高程剖面',
   elevTerrainOk: '地形：高程瓦片',

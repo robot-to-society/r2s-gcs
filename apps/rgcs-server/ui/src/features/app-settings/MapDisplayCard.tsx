@@ -41,14 +41,17 @@ export function MapDisplayCard({ dict }: { readonly dict: Dict }) {
 
 type Status = 'idle' | 'saving' | 'saved' | 'range' | 'failed'
 
-/** 軌跡を残す時間: how many minutes of flight track the maps keep (0 = none, at most 120). */
+/** Server bound (settings.rs MAX_TRACK_MINUTES): 24 h. */
+const MAX_TRACK_MINUTES = 1440
+
+/** 軌跡を残す時間: how many minutes of flight track the maps keep (0 = none, at most 1440 = 24 h). */
 function TrackMinutesRow({ dict, current }: { readonly dict: Dict; readonly current: number | null }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const text = draft ?? (current === null ? '' : String(current))
   const save = () => {
     const value = Number(text)
-    if (text.trim() === '' || !Number.isInteger(value) || value < 0 || value > 120) return setStatus('range')
+    if (text.trim() === '' || !Number.isInteger(value) || value < 0 || value > MAX_TRACK_MINUTES) return setStatus('range')
     setStatus('saving')
     saveMapSettings({ track_minutes: value })
       .then(() => {
@@ -70,7 +73,7 @@ function TrackMinutesRow({ dict, current }: { readonly dict: Dict; readonly curr
           </div>
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <input id="track-minutes" type="number" min={0} max={120} className="in num" style={{ width: 88 }} value={text} disabled={current === null} onChange={(e) => setDraft(e.target.value)} />
+          <input id="track-minutes" type="number" min={0} max={MAX_TRACK_MINUTES} className="in num" style={{ width: 88 }} value={text} disabled={current === null} onChange={(e) => setDraft(e.target.value)} />
           <button type="button" className="btn" disabled={status === 'saving' || draft === null} onClick={save}>
             {dict.save}
           </button>

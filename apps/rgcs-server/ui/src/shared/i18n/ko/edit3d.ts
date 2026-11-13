@@ -13,7 +13,7 @@ export const edit3dKo: Record<keyof typeof edit3dJa, string> = {
   guidedModeTimeout: '기체가 GUIDED로 전환되지 않아 이동 명령을 보내지 않았습니다',
   trackMinutes: '궤적 유지 시간(분)',
   trackMinutesNote: '운용 지도(2D/3D)에 최근 이 시간만큼의 비행 궤적을 남깁니다. 0이면 남기지 않습니다',
-  trackMinutesRange: '0–120분으로 입력하십시오',
+  trackMinutesRange: '0–1440분으로 입력하십시오',
   trackMinutesSaved: '저장했습니다',
   elevProfile: '고도 프로파일',
   elevTerrainOk: '지형: 표고 타일',

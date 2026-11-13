@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { VehicleState } from '../../shared/api/types'
 import { hasPosition } from './markers'
-import { appendPoint, trimTracks, type Tracks } from './tracks'
+import { appendPoint, mergeHistory, trimTracks, type Tracks } from './tracks'
 
 const MINUTE_MS = 60_000
 /** Until the app settings arrive (map.track_minutes default). */
@@ -24,6 +24,11 @@ export class TracksStore {
   setKeepMinutes(minutes: number, now: number = Date.now()): void {
     this.keepMs = Math.max(0, minutes) * MINUTE_MS
     this.publish(trimTracks(this.state, now, this.keepMs))
+  }
+
+  /** The server's recorded history (after a reload) under the live points, trimmed to the kept minutes. */
+  seed(history: Tracks, now: number = Date.now()): void {
+    this.publish(trimTracks(mergeHistory(this.state, history), now, this.keepMs))
   }
 
   ingest(vehicles: ReadonlyMap<number, VehicleState>, now: number = Date.now()): void {

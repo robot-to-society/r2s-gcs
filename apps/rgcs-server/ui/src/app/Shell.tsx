@@ -18,6 +18,7 @@ import { NetworkView } from '../features/network'
 import { BasemapPicker, ShowAllButton, FollowChip, MapContextMenu, MapModeToggle, MapView, type MapPoint, saveMapMode, useMapMode, basemapStyle, cancelPick, chooseBasemap, saveBasemapChoice, useBasemapChoice, vehicleHomes, clearFollow, mapUiStore, padding, rasterStyle, requestFocus, setFollow, setTarget, startPick, toggleAside, tracksStore, useMapUi, useTracks, NO_PADDING, WpGoPopover, type WaypointPick } from '../features/map'
 import { OverlayNotice } from '../features/overlays'
 import { useVehicles, vehicleStore } from '../features/vehicles/store'
+import { loadTrackHistory } from '../features/map/trackHistory'
 import { forgetVehicle } from '../features/vehicles/api'
 import { VehicleList } from '../features/vehicles/VehicleList'
 import { useAppSettings } from '../shared/api/settings'
@@ -124,7 +125,10 @@ export function Shell({ me, lang }: Props) {
   useEffect(() => vehicleStore.subscribe(() => tracksStore.ingest(vehicleStore.getState().vehicles)), [])
   const trackMinutes = settings?.map.track_minutes
   useEffect(() => {
-    if (trackMinutes !== undefined) tracksStore.setKeepMinutes(trackMinutes)
+    if (trackMinutes === undefined) return
+    tracksStore.setKeepMinutes(trackMinutes)
+    // the server keeps the tracks: a reload or another screen gets the same history
+    loadTrackHistory(trackMinutes, tracksStore).catch((e: unknown) => console.error('track history not loaded', e))
   }, [trackMinutes])
   const list = [...vehicles.values()].sort((a, b) => a.sysid - b.sysid)
   const fleetPanelOpen = view === 'ops' && sel.multi && mapUi.aside === 'full'
