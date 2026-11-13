@@ -87,7 +87,6 @@ const TRACKS = 'tracks'
 const GUIDED = 'guided'
 const MISSION = 'mission-path'
 /** Mission Planner draws the flight track in this dark purple. */
-const TRACK_PURPLE = '#800080'
 /** The `.vmk` disc is 34 px wide at the element's left edge; pull it back so its centre sits on the position. */
 const ARROW_OFFSET: [number, number] = [-17, 0]
 const NO_HOMES: ReadonlyMap<number, LatLon> = new Map()
@@ -149,15 +148,15 @@ export function MapView({ vehicles, tracks, follow, selected, padding, style, ta
         type: 'line',
         source: TRACKS,
         filter: ['!', ['get', 'selected']],
-        // Mission Planner's track purple (user request 2026-10-19); other vehicles dashed
-        paint: { 'line-color': TRACK_PURPLE, 'line-width': 2, 'line-dasharray': [2, 2], 'line-opacity': 0.8 },
+        // each vehicle's own colour (trackColor: sysid 1 = Mission Planner purple); other vehicles dashed
+        paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-dasharray': [2, 2], 'line-opacity': 0.8 },
       })
       m.addLayer({
         id: 'tracks-selected',
         type: 'line',
         source: TRACKS,
         filter: ['get', 'selected'],
-        paint: { 'line-color': TRACK_PURPLE, 'line-width': 3.5 },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 3.5 },
       })
       m.addSource(MISSION, { type: 'geojson', data: EMPTY })
       m.addLayer({

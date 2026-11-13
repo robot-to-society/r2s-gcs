@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { trackRgb } from './trackColor'
 import type { VehicleState } from '../../shared/api/types'
 import { toMercator } from './air'
 import { vehicleAirData, vehicleModels } from './vehicleAir'
@@ -45,6 +46,13 @@ describe('vehicleAirData', () => {
     expect(a!.z).toBeCloseTo(toMercator(138.47829, 35.479883, 100).z, 12)
     expect(b!.z).toBeCloseTo(toMercator(138.47929, 35.479883, 140).z, 12)
     expect(a!.c).toEqual([0x80 / 255, 0, 0x80 / 255])
+  })
+  it('each vehicle track takes its own colour by id', () => {
+    const line = [[138.47829, 35.479883, 0, 0], [138.47929, 35.479883, 40, 1000]] as const
+    const d = vehicleAirData(new Map([[1, v(1, 40)], [2, v(2, 40)]]), 1, homes, new Map([[1, line], [2, line]]), () => 100)
+    expect(d.lines[0]![0]!.c).toEqual(trackRgb(1))
+    expect(d.lines[1]![0]!.c).toEqual(trackRgb(2))
+    expect(trackRgb(2)).not.toEqual(trackRgb(1))
   })
   it('adds the mission like the planner: climb-coloured legs, posts and the altitude of each positioned item', () => {
     const item = (command: number, lat: number, alt: number) => ({ command, frame: 'rel' as const, params: [0, 0, 0, 0] as [number, number, number, number], lat, lon: 138.47829, alt, autocontinue: true })

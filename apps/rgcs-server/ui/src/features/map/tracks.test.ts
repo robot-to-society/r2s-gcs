@@ -50,7 +50,7 @@ describe('tracks', () => {
     t = appendPoint(t, 2, at(140))
     const fc = tracksGeoJson(t, 1)
     expect(fc.features).toHaveLength(1) // a single point is not a line
-    expect(fc.features[0]?.properties).toEqual({ sysid: 1, selected: true })
+    expect(fc.features[0]?.properties).toEqual({ sysid: 1, selected: true, color: '#800080' })
     expect(fc.features[0]?.geometry).toEqual({ type: 'LineString', coordinates: [[139, 36], [139.001, 36]] })
   })
 })

@@ -9,6 +9,7 @@ import type { Mission, VehicleState } from '../../shared/api/types'
 import { hasPosition as itemHasPosition } from '../mission/geo'
 import { missionAirData, type Predicted } from '../mission/missionAir'
 import { fromMission } from '../mission/model'
+import { trackRgb } from './trackColor'
 import { mercatorLine, vehicleAmsl, type AirVertex, type ElevAt, type Rgb } from './air'
 import { useAir3d } from './air3d'
 import { navTarget, vectorEnd } from './course'
@@ -24,7 +25,6 @@ const CYAN: Rgb = [0x9c / 255, 0xc9 / 255, 1]
 const AMBER: Rgb = [0xf2 / 255, 0xb5 / 255, 0x44 / 255]
 const WHITE: Rgb = [1, 1, 1]
 /** Mission Planner's track purple (#800080). */
-const TRACK_PURPLE: Rgb = [0x80 / 255, 0, 0x80 / 255]
 const GROUND = 'veh-ground'
 const AIR = 'veh-air3d'
 /** Layers shown only in 3D on the operations map. */
@@ -48,13 +48,13 @@ function homeOf(sysid: number, homes: ReadonlyMap<number, LatLon>, tracks: Track
   return first ? { lon: first[0], lat: first[1] } : null
 }
 
-/** Each track at its vehicle's home ground + the recorded relative altitude (like the vehicle), in Mission Planner purple. */
+/** Each track at its vehicle's home ground + the recorded relative altitude (like the vehicle), in its vehicle's colour. */
 function trackLines(tracks: Tracks, homes: ReadonlyMap<number, LatLon>, elevAt: ElevAt): AirVertex[][] {
   return [...tracks].flatMap(([sysid, track]) => {
     const home = homeOf(sysid, homes, tracks)
     const ground = home ? elevAt(home.lon, home.lat) : null
     if (ground === null || track.length < 2) return []
-    return [mercatorLine(track.map((p) => ({ lon: p[0], lat: p[1], amsl: ground + p[2], color: TRACK_PURPLE })))]
+    return [mercatorLine(track.map((p) => ({ lon: p[0], lat: p[1], amsl: ground + p[2], color: trackRgb(sysid) })))]
   })
 }
 

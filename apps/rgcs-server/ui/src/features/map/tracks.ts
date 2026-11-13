@@ -1,4 +1,5 @@
 import type { Feature, FeatureCollection, LineString } from 'geojson'
+import { trackColor } from './trackColor'
 
 /** [lon, lat, alt_rel (m), time (ms)]: the altitude draws the 3D track, the time trims it. */
 export type Point = readonly [number, number, number, number]
@@ -57,13 +58,13 @@ export function trimTracks(tracks: Tracks, now: number, keepMs: number): Tracks 
   return out
 }
 
-export function tracksGeoJson(tracks: Tracks, selected: number | null): FeatureCollection<LineString, { sysid: number; selected: boolean }> {
-  const features: Feature<LineString, { sysid: number; selected: boolean }>[] = []
+export function tracksGeoJson(tracks: Tracks, selected: number | null): FeatureCollection<LineString, { sysid: number; selected: boolean; color: string }> {
+  const features: Feature<LineString, { sysid: number; selected: boolean; color: string }>[] = []
   for (const [sysid, track] of tracks) {
     if (track.length < 2) continue
     features.push({
       type: 'Feature',
-      properties: { sysid, selected: sysid === selected },
+      properties: { sysid, selected: sysid === selected, color: trackColor(sysid) },
       geometry: { type: 'LineString', coordinates: track.map((p) => [p[0], p[1]]) },
     })
   }
