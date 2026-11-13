@@ -17,6 +17,6 @@ export function rowsToTracks(data: Readonly<Record<string, readonly TrackRow[]>>
 export async function loadTrackHistory(keepMinutes: number, store: TracksStore, now: number = Date.now()): Promise<void> {
   if (keepMinutes <= 0) return
   const since = now - keepMinutes * 60_000
-  const data = await apiFetch<Record<string, TrackRow[]>>(`/api/tracks?since=${since}`)
+  const data = await apiFetch<Record<string, TrackRow[]>>(`/api/tracks?since=${since}&until=${now}`)
   store.seed(rowsToTracks(data), now)
 }

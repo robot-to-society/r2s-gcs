@@ -1,5 +1,6 @@
 //! `GET /api/tracks?since=&until=&sysid=`: recorded tracks per vehicle, oldest first, as compact
-//! `[ts, lat, lon, alt_rel, alt_msl, armed]` rows (a day of one vehicle is ~86 k rows).
+//! `[ts, lat, lon, alt_rel, alt_msl, armed]` rows (a day of one vehicle is ~86 k rows). One request
+//! spans at most [`MAX_WINDOW_MS`]; `until` defaults to now. Longer history is read a day at a time.
 
 use std::collections::BTreeMap;
 
@@ -22,13 +23,23 @@ pub struct Window {
 
 type Row = (u64, f64, f64, f32, f32, u8);
 
+/// The longest window one request may ask for (the map keeps at most 24 h).
+pub const MAX_WINDOW_MS: u64 = 86_400_000;
+
 pub async fn list(State(app): State<AppState>, AuthUser(_op): AuthUser, Query(w): Query<Window>) -> Response {
-    let until = w.until.unwrap_or(u64::MAX);
+    let until = w.until.unwrap_or_else(crate::app::unix_ms);
     if w.since > until {
         return err(
             StatusCode::BAD_REQUEST,
             "bad_request",
             "since must not be after until",
+        );
+    }
+    if until - w.since > MAX_WINDOW_MS {
+        return err(
+            StatusCode::BAD_REQUEST,
+            "window_too_long",
+            "one request spans at most 24 h",
         );
     }
     let points = match app.store.track_points(w.sysid, w.since, until).await {

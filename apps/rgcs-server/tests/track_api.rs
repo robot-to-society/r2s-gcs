@@ -74,7 +74,12 @@ async fn tracks_come_back_per_vehicle_within_the_window() {
     assert_eq!(body["data"]["2"].as_array().unwrap().len(), 1);
     let (_, one, _) = call(
         &app,
-        req(Method::GET, "/api/tracks?since=0&sysid=2", Some(&cookie), None),
+        req(
+            Method::GET,
+            "/api/tracks?since=0&until=86400000&sysid=2",
+            Some(&cookie),
+            None,
+        ),
     )
     .await;
     assert!(one["data"].get("1").is_none());
@@ -99,4 +104,37 @@ async fn a_reversed_window_is_400_and_a_missing_session_401() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(error_code(&body), "bad_request");
+}
+
+#[tokio::test]
+async fn one_request_spans_at_most_a_day() {
+    let (app, _state) = spawn_app().await;
+    let cookie = login(&app).await;
+    let day = 86_400_000u64;
+    let (status, _, _) = call(
+        &app,
+        req(
+            Method::GET,
+            &format!("/api/tracks?since=0&until={day}"),
+            Some(&cookie),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, body, _) = call(
+        &app,
+        req(
+            Method::GET,
+            &format!("/api/tracks?since=0&until={}", day + 1),
+            Some(&cookie),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(error_code(&body), "window_too_long");
+    // no `until` means now: a since far in the past is too long
+    let (status, _, _) = call(&app, req(Method::GET, "/api/tracks?since=0", Some(&cookie), None)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }

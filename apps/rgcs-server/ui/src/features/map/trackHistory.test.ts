@@ -18,7 +18,7 @@ describe('track history', () => {
     const store = new TracksStore()
     store.setKeepMinutes(1, 100_000)
     await loadTrackHistory(1, store, 100_000)
-    expect(String(f.mock.calls[0]![0])).toBe('/api/tracks?since=40000')
+    expect(String(f.mock.calls[0]![0])).toBe('/api/tracks?since=40000&until=100000')
     expect(store.getState().get(1)).toEqual([[138, 35, 10, 95_000]])
   })
 
