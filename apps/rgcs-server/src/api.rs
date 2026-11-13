@@ -4,7 +4,8 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use rgcs_core::{SysId, VehicleSummary};
+use rgcs_core::{LinkStatus, ServerMessage, SysId, VehicleSummary};
+use rgcs_store::audit::AuditInput;
 use serde::Serialize;
 
 use crate::app::AppState;
@@ -88,6 +89,51 @@ pub async fn get_vehicle(
             format!("vehicle {sysid} is not connected"),
         ),
     }
+}
+
+/// Drops a lost vehicle from the list (nothing is sent to it, so monitor mode allows it).
+/// A connected vehicle is refused: it would reappear at the next frame anyway.
+pub async fn forget_vehicle(
+    State(app): State<AppState>,
+    AuthUser(op): AuthUser,
+    Path(sysid): Path<SysId>,
+) -> Response {
+    let removed = {
+        let mut router = app.router.lock().await;
+        match router.state(sysid).map(|v| v.link) {
+            None => {
+                return err(
+                    StatusCode::NOT_FOUND,
+                    "not_found",
+                    format!("vehicle {sysid} is not known"),
+                )
+            }
+            Some(link) if link != LinkStatus::Lost => {
+                return err(
+                    StatusCode::CONFLICT,
+                    "vehicle_connected",
+                    format!("vehicle {sysid} is still connected"),
+                )
+            }
+            Some(_) => router.forget(sysid),
+        }
+    };
+    if removed {
+        let _ = app.tx.send(ServerMessage::VehicleLost { sysid });
+    }
+    let audit = AuditInput {
+        operator: &op.username,
+        sysid: Some(sysid),
+        target: "vehicle",
+        command: "vehicle_forget",
+        args: None,
+        result: "ok",
+        reason: None,
+    };
+    if let Err(e) = app.store.record_audit(audit).await {
+        tracing::error!(error = %e, "audit write failed");
+    }
+    ok(serde_json::json!({ "sysid": sysid }))
 }
 
 #[derive(serde::Deserialize)]

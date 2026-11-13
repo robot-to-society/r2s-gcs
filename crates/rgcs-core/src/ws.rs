@@ -179,6 +179,8 @@ pub enum ServerMessage {
     VehicleDiscovered {
         sysid: SysId,
     },
+    /// The vehicle left the server's list (lost on the ground for 5 min, or removed by an
+    /// operator); clients drop it. It comes back with `vehicle_discovered` when heard again.
     VehicleLost {
         sysid: SysId,
     },

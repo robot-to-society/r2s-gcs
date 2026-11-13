@@ -54,6 +54,7 @@ fn link_code(to: LinkStatus) -> (&'static str, u8, Severity) {
 pub fn event_frame(ev: RouterEvent, now_ms: u64) -> Option<ServerMessage> {
     match ev {
         RouterEvent::Discovered(sysid) => Some(ServerMessage::VehicleDiscovered { sysid }),
+        RouterEvent::Forgotten(sysid) => Some(ServerMessage::VehicleLost { sysid }),
         RouterEvent::Message(m) => Some(ServerMessage::VehicleMessage(m)),
         RouterEvent::LinkChanged { sysid, to, .. } => {
             let (text, severity, level) = link_code(to);
@@ -228,6 +229,14 @@ mod tests {
             ]
         );
         assert!(event_frame(RouterEvent::Updated(1), 0).is_none());
+    }
+
+    #[test]
+    fn a_forgotten_vehicle_is_dropped_from_the_clients() {
+        assert_eq!(
+            event_frame(RouterEvent::Forgotten(3), 0),
+            Some(ServerMessage::VehicleLost { sysid: 3 })
+        );
     }
 
     #[test]

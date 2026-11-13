@@ -444,7 +444,10 @@ pub fn build_with_ui(state: AppState, ui: UiSource) -> AxumRouter {
         .route("/auth/logout", post(auth::logout))
         .route("/auth/me", get(auth::me))
         .route("/vehicles", get(api::list_vehicles))
-        .route("/vehicles/{sysid}", get(api::get_vehicle))
+        .route(
+            "/vehicles/{sysid}",
+            get(api::get_vehicle).delete(api::forget_vehicle),
+        )
         .route("/vehicles/{sysid}/confirm", post(commands::confirm))
         .route("/vehicles/{sysid}/command", post(commands::command))
         .route("/ai/status", get(crate::ai_api::status))

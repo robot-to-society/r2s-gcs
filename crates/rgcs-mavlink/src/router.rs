@@ -26,6 +26,9 @@ pub struct Clock {
 #[derive(Debug, Clone, PartialEq)]
 pub enum RouterEvent {
     Discovered(SysId),
+    /// The vehicle was dropped from the router (lost on the ground for
+    /// [`FORGET_DISARMED_AFTER_MS`], or [`Router::forget`]). It comes back when heard again.
+    Forgotten(SysId),
     Updated(SysId),
     Message(VehicleMessage),
     /// Heartbeat-derived link health crossed a threshold (3 s / 10 s) or came back.
@@ -78,6 +81,10 @@ pub struct SystemTimeSample {
     pub unix_us: u64,
     pub received_unix_ms: u64,
 }
+
+/// A vehicle whose link is lost while disarmed is dropped after this long without a frame.
+/// One lost while armed stays at its last position until an operator removes it.
+pub const FORGET_DISARMED_AFTER_MS: u64 = 5 * 60_000;
 
 /// MAVLink message id of GLOBAL_POSITION_INT (the ROI controller's position source).
 pub const GLOBAL_POSITION_INT_ID: u32 = 33;
@@ -227,12 +234,30 @@ impl Router {
                 events.push(RouterEvent::Updated(*sysid));
             }
         }
+        let forget: Vec<SysId> = self
+            .slots
+            .iter()
+            .filter(|(_, slot)| {
+                let age = clock.mono_ms.saturating_sub(slot.last_rx_ms);
+                slot.state.link == LinkStatus::Lost && !slot.state.armed && age >= FORGET_DISARMED_AFTER_MS
+            })
+            .map(|(sysid, _)| *sysid)
+            .collect();
+        for sysid in forget {
+            self.slots.remove(&sysid);
+            events.push(RouterEvent::Forgotten(sysid));
+        }
         let (joiner, stale) = self.joiner.flush(clock.mono_ms);
         self.joiner = joiner;
         for c in stale {
             events.push(self.message_event(c, clock.unix_ms));
         }
         events
+    }
+
+    /// Drops a vehicle; `false` when it was not known. A later heartbeat rediscovers it.
+    pub fn forget(&mut self, sysid: SysId) -> bool {
+        self.slots.remove(&sysid).is_some()
     }
 
     pub fn states(&self) -> Vec<VehicleState> {
@@ -540,6 +565,58 @@ mod tests {
         assert_eq!(r.state(1).unwrap().link, LinkStatus::Lost);
         assert_eq!(r.state(1).unwrap().last_rx_ms, 12_000);
         r.on_message(&header(1), &fc_heartbeat(), clock(12_100));
+        assert_eq!(r.state(1).unwrap().link, LinkStatus::Ok);
+    }
+
+    fn armed_heartbeat() -> MavMessage {
+        MavMessage::HEARTBEAT(HEARTBEAT_DATA {
+            mavtype: MavType::MAV_TYPE_QUADROTOR,
+            autopilot: MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA,
+            base_mode: mavlink::dialects::ardupilotmega::MavModeFlag::MAV_MODE_FLAG_SAFETY_ARMED,
+            ..HEARTBEAT_DATA::DEFAULT
+        })
+    }
+
+    /// `HEARTBEAT_DATA::DEFAULT` has the armed flag set; a pad vehicle clears it.
+    fn disarmed_heartbeat() -> MavMessage {
+        MavMessage::HEARTBEAT(HEARTBEAT_DATA {
+            mavtype: MavType::MAV_TYPE_QUADROTOR,
+            autopilot: MavAutopilot::MAV_AUTOPILOT_ARDUPILOTMEGA,
+            base_mode: mavlink::dialects::ardupilotmega::MavModeFlag::empty(),
+            ..HEARTBEAT_DATA::DEFAULT
+        })
+    }
+
+    #[test]
+    fn a_vehicle_lost_on_the_ground_is_forgotten_after_five_minutes() {
+        let mut r = Router::default();
+        r.on_message(&header(1), &disarmed_heartbeat(), clock(0));
+        r.tick(clock(FORGET_DISARMED_AFTER_MS - 1));
+        assert!(r.state(1).is_some());
+        let ev = r.tick(clock(FORGET_DISARMED_AFTER_MS));
+        assert!(ev.contains(&RouterEvent::Forgotten(1)));
+        assert!(r.state(1).is_none());
+        assert!(r.states().is_empty());
+    }
+
+    #[test]
+    fn a_vehicle_lost_while_armed_stays_at_its_last_position() {
+        let mut r = Router::default();
+        r.on_message(&header(1), &armed_heartbeat(), clock(0));
+        let ev = r.tick(clock(FORGET_DISARMED_AFTER_MS * 10));
+        assert!(!ev.contains(&RouterEvent::Forgotten(1)));
+        assert_eq!(r.state(1).unwrap().link, LinkStatus::Lost);
+    }
+
+    #[test]
+    fn forget_removes_a_vehicle_and_it_returns_when_heard_again() {
+        let mut r = Router::default();
+        r.on_message(&header(1), &armed_heartbeat(), clock(0));
+        assert!(r.forget(1));
+        assert!(!r.forget(1));
+        assert!(r.state(1).is_none());
+        let ev = r.on_message(&header(1), &fc_heartbeat(), clock(20_000));
+        assert!(ev.contains(&RouterEvent::Discovered(1)));
         assert_eq!(r.state(1).unwrap().link, LinkStatus::Ok);
     }
 
