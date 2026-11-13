@@ -77,6 +77,8 @@ pub mod settings;
 pub mod shutdown;
 pub mod survey_camera_api;
 pub mod telemetry;
+pub mod track_api;
+pub mod track_record;
 pub mod transfer;
 pub mod ui_embed;
 pub mod video;

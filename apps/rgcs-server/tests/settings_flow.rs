@@ -291,7 +291,7 @@ async fn track_minutes_default_validation_and_round_trip() {
 
     for bad in [
         serde_json::json!(-1),
-        serde_json::json!(121),
+        serde_json::json!(1441),
         serde_json::json!("5"),
     ] {
         let put = serde_json::json!({ "map": { "track_minutes": bad } });
@@ -303,18 +303,18 @@ async fn track_minutes_default_validation_and_round_trip() {
         assert!(status.is_client_error(), "{bad} → {status}");
     }
 
-    let put = serde_json::json!({ "map": { "track_minutes": 45 } });
+    let put = serde_json::json!({ "map": { "track_minutes": 1440 } });
     let (status, body, _) = call(
         &app,
         req(Method::PUT, "/api/settings/app", Some(&cookie), Some(put)),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["data"]["map"]["track_minutes"], 45);
+    assert_eq!(body["data"]["map"]["track_minutes"], 1440);
     // the other map switch is untouched by a PUT that leaves it out
     assert_eq!(body["data"]["map"]["gimbal_ground_projection"], false);
     let (_, body, _) = call(&app, req(Method::GET, "/api/settings/app", Some(&cookie), None)).await;
-    assert_eq!(body["data"]["map"]["track_minutes"], 45);
+    assert_eq!(body["data"]["map"]["track_minutes"], 1440);
 
     let put = serde_json::json!({ "map": { "track_minutes": 0 } });
     let (status, body, _) = call(

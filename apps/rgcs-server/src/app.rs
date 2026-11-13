@@ -573,6 +573,7 @@ pub fn build_with_ui(state: AppState, ui: UiSource) -> AxumRouter {
             get(inspector_api::detail),
         )
         .route("/messages", get(messages_api::list_all))
+        .route("/tracks", get(crate::track_api::list))
         .route("/vehicles/{sysid}/messages", get(messages_api::list_vehicle))
         .route("/vehicles/{sysid}/messages/{id}/ack", post(messages_api::ack))
         .route("/plugins", get(plugin_api::list))

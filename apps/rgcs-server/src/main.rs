@@ -111,6 +111,7 @@ async fn main() -> anyhow::Result<()> {
     ));
     tokio::spawn(state.missions.clone().resend_loop());
     tokio::spawn(state.flights.clone().run(router.clone()));
+    rgcs_server::track_record::spawn(state.clone(), config.track_retention_days);
     tokio::spawn(rgcs_server::message_log::run_recorder(
         state.messages.clone(),
         tx.subscribe(),

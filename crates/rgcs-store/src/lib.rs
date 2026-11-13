@@ -25,6 +25,7 @@ pub mod registry;
 pub mod roi;
 pub mod sessions;
 pub mod survey_cameras;
+pub mod tracks;
 pub mod users;
 
 use std::path::Path;

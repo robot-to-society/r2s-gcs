@@ -107,6 +107,8 @@ pub struct Config {
     pub env: EnvConfig,
     /// `[monitor]`: listen-only mode (Mission Planner forward target); ignored unless enabled.
     pub monitor: MonitorConfig,
+    /// Days the recorded flight tracks are kept; 0 keeps them forever.
+    pub track_retention_days: u32,
 }
 
 /// `[monitor]`: with `enabled = true` the server never transmits on any MAVLink link and also
@@ -195,6 +197,7 @@ impl Default for Config {
             ai: rgcs_ai::AiConfig::default(),
             env: EnvConfig::default(),
             monitor: MonitorConfig::default(),
+            track_retention_days: 30,
         }
     }
 }
@@ -293,6 +296,23 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn track_retention_defaults_to_thirty_days_and_zero_keeps_all() {
+        assert_eq!(Config::parse("").unwrap().track_retention_days, 30);
+        assert_eq!(
+            Config::parse("track_retention_days = 0")
+                .unwrap()
+                .track_retention_days,
+            0
+        );
+        assert_eq!(
+            Config::parse("track_retention_days = 365")
+                .unwrap()
+                .track_retention_days,
+            365
+        );
+    }
 
     #[test]
     fn terrain_tiles_default_and_disable() {

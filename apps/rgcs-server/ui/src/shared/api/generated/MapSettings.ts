@@ -9,6 +9,6 @@ export type MapSettings = {
  */
 gimbal_ground_projection: boolean, 
 /**
- * How many minutes of flight track the maps keep (0 = none, at most 120); default 10.
+ * How many minutes of flight track the maps keep (0 = none, at most 1440 = 24 h); default 10.
  */
 track_minutes: number, };

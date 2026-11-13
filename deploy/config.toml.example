@@ -42,6 +42,9 @@ role = "standalone"
 # DataFlash log download: auto = on for tcp / udp links and serial links at 921600 baud or more
 # log_fetch = "auto"                      # auto | on | off
 
+# Days the recorded flight tracks (GET /api/tracks, the map after a reload) are kept; 0 = forever
+# track_retention_days = 30
+
 # Monitor mode: listen only. The server never transmits on any MAVLink link (no heartbeat, no
 # stream requests, no params / missions / commands) and the UI shows 監視モード. It also listens
 # on forward_listen, the target of Mission Planner's MAVLink forward (default port 14552).

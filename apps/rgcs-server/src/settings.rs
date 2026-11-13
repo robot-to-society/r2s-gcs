@@ -19,13 +19,13 @@ use crate::auth::AuthUser;
 pub struct MapSettings {
     /// Draw the gimbal footprint on the ground instead of the direction fan; default off.
     pub gimbal_ground_projection: bool,
-    /// How many minutes of flight track the maps keep (0 = none, at most 120); default 10.
+    /// How many minutes of flight track the maps keep (0 = none, at most 1440 = 24 h); default 10.
     pub track_minutes: u32,
 }
 
 /// Default and upper bound of `track_minutes`.
 pub const DEFAULT_TRACK_MINUTES: u32 = 10;
-pub const MAX_TRACK_MINUTES: i64 = 120;
+pub const MAX_TRACK_MINUTES: i64 = 1440;
 
 /// MAVLink identity (user request 2026-10-19).
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
