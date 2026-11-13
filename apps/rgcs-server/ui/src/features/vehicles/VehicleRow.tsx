@@ -1,13 +1,13 @@
-import { useRef, type MouseEvent } from 'react'
 import type { Dict } from '../../shared/i18n'
 import { KindIcon } from '../../shared/ui/KindIcon'
 import type { VehicleState } from '../../shared/api/types'
-import { IconAltitude, IconFollow, IconHouse, IconNav, IconSignal, IconSpeed } from '../../shared/ui/icons'
+import { IconAltitude, IconClose, IconFollow, IconHouse, IconNav, IconSignal, IconSpeed } from '../../shared/ui/icons'
 import { altText, battText, dotClass, homeDistText, speedText } from './format'
 import { BattBar } from './BattBar'
 import { ModeBadge } from './ModeBadge'
 import { ProblemChip } from '../fleet/ProblemChip'
 import type { Problem } from '../fleet/health'
+import { useModifierToggle } from './useModifierToggle'
 
 interface Props {
   readonly vehicle: VehicleState
@@ -22,6 +22,8 @@ interface Props {
   readonly onToggle?: (sysid: number) => void
   readonly picked?: boolean
   readonly problems?: readonly Problem[]
+  /** Shown on a lost vehicle: drops it from the list and the map (server side). */
+  readonly onForget?: (sysid: number) => void
 }
 
 function signalTop(v: VehicleState): string {
@@ -31,25 +33,9 @@ function signalTop(v: VehicleState): string {
 }
 
 /** Prototype `.vrow`: icon column, name row (dot, name, mode, following, battery), stat row. Double-click follows (memory: ops map). */
-export function VehicleRow({ vehicle: v, selected, dict, onSelect, onFollow, following = false, guard = false, onToggle, picked = false, problems = [] }: Props) {
+export function VehicleRow({ vehicle: v, selected, dict, onSelect, onFollow, following = false, guard = false, onToggle, picked = false, problems = [], onForget }: Props) {
   const hasProblem = problems.length > 0
-  // macOS turns Ctrl+left-click into a contextmenu event; some browsers then also fire a click.
-  const toggledByMenu = useRef(false)
-  const click = (e: MouseEvent) => {
-    const toggle = (e.ctrlKey || e.metaKey) && onToggle
-    if (toggle && toggledByMenu.current) {
-      toggledByMenu.current = false
-      return
-    }
-    if (toggle) onToggle(v.sysid)
-    else onSelect(v.sysid)
-  }
-  const contextMenu = (e: MouseEvent) => {
-    if (!e.ctrlKey || e.button !== 0 || !onToggle) return
-    e.preventDefault()
-    toggledByMenu.current = true
-    onToggle(v.sysid)
-  }
+  const pick = useModifierToggle(v.sysid, onSelect, onToggle)
   return (
     <div
       className={`vrow${selected ? ' sel' : ''}${guard ? ' guard' : ''}${picked ? ' picked' : ''}${hasProblem ? ' problem' : ''}`}
@@ -57,8 +43,8 @@ export function VehicleRow({ vehicle: v, selected, dict, onSelect, onFollow, fol
       aria-selected={selected || picked}
       tabIndex={0}
       title={onFollow ? dict.followHint : undefined}
-      onClick={click}
-      onContextMenu={contextMenu}
+      onClick={pick.onClick}
+      onContextMenu={pick.onContextMenu}
       onDoubleClick={() => onFollow?.(v.sysid)}
       onKeyDown={(e) => e.key === 'Enter' && onSelect(v.sysid)}
     >
@@ -89,6 +75,21 @@ export function VehicleRow({ vehicle: v, selected, dict, onSelect, onFollow, fol
         <div className="grow" />
         <BattBar v={v} dict={dict} />
         <span className="num batt-text">{battText(v)}</span>
+        {onForget && v.link === 'lost' && (
+          <button
+            type="button"
+            className="btn-icon vrow-forget"
+            aria-label={dict.forgetVehicle}
+            title={dict.forgetVehicleHint}
+            onClick={(e) => {
+              e.stopPropagation()
+              onForget(v.sysid)
+            }}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            <IconClose size={14} />
+          </button>
+        )}
       </div>
       <div className="row num stat">
         {v.kind === 'rover' ? (

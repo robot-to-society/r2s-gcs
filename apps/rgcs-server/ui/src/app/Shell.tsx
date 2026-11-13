@@ -18,6 +18,7 @@ import { NetworkView } from '../features/network'
 import { BasemapPicker, ShowAllButton, FollowChip, MapContextMenu, MapModeToggle, MapView, type MapPoint, saveMapMode, useMapMode, basemapStyle, cancelPick, chooseBasemap, saveBasemapChoice, useBasemapChoice, vehicleHomes, clearFollow, mapUiStore, padding, rasterStyle, requestFocus, setFollow, setTarget, startPick, toggleAside, tracksStore, useMapUi, useTracks, NO_PADDING, WpGoPopover, type WaypointPick } from '../features/map'
 import { OverlayNotice } from '../features/overlays'
 import { useVehicles, vehicleStore } from '../features/vehicles/store'
+import { forgetVehicle } from '../features/vehicles/api'
 import { VehicleList } from '../features/vehicles/VehicleList'
 import { useAppSettings } from '../shared/api/settings'
 import type { CameraCommand, GimbalInputProfile, Me, VehicleCommand, VehicleState } from '../shared/api/types'
@@ -364,6 +365,7 @@ export function Shell({ me, lang }: Props) {
             picked={sel.picked}
             onToggle={sel.toggleSelected}
             problems={problems}
+            onForget={(sysid) => void forgetVehicle(sysid).catch((e: unknown) => console.error('remove from list failed', e))}
             onFollow={(sysid) => mapUiStore.update((s) => (s.follow === sysid ? clearFollow(s) : setFollow(s, sysid)))}
             following={mapUi.follow}
             onFleet={view === 'ops' ? (command) => setFleet({ command, targets: fleetTargets(list), skipped: fleetSkipped(list) }) : undefined}

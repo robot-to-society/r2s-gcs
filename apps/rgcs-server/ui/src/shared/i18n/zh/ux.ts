@@ -58,4 +58,6 @@ export const uxZh: Record<keyof typeof uxJa, string> = {
   psPickLogo: '选择标志…',
   mSavedOffline: '已为 {name} 保存，未连接',
   mReadFrom: '从 {name} 读取',
+  forgetVehicle: '从列表移除',
+  forgetVehicleHint: '将已断开的机体从列表和地图中移除。收到数据后会恢复',
 }

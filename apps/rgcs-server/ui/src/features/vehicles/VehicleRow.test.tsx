@@ -95,6 +95,22 @@ describe('VehicleRow', () => {
     expect(onToggle).not.toHaveBeenCalled()
   })
 
+  it('a_lost_vehicle_offers_removal_from_the_list_without_selecting_it', () => {
+    const onSelect = vi.fn()
+    const onForget = vi.fn()
+    const d = t('ja')
+    render(<VehicleRow vehicle={{ ...v, link: 'lost' }} selected={false} dict={d} onSelect={onSelect} onForget={onForget} />)
+    fireEvent.click(screen.getByRole('button', { name: d.forgetVehicle }))
+    expect(onForget).toHaveBeenCalledWith(4)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('a_connected_vehicle_has_no_removal_button', () => {
+    const d = t('ja')
+    render(<VehicleRow vehicle={{ ...v, link: 'delay' }} selected={false} dict={d} onSelect={() => {}} onForget={() => {}} />)
+    expect(screen.queryByRole('button', { name: d.forgetVehicle })).toBeNull()
+  })
+
   it('a_plain_click_still_selects', () => {
     const onSelect = vi.fn()
     const onToggle = vi.fn()

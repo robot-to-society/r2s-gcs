@@ -41,6 +41,7 @@
 .vrow .stat { gap: 8px; font-size: 13px; color: var(--text-2); }
 .vrow .stat .alt { min-width: 48px; }
 .vrow .stat .spd { min-width: 58px; }
+.vrow .vrow-forget { width: 22px; height: 22px; border-radius: 6px; color: var(--text-2); }
 .vrow .batt-text { font-size: 13px; min-width: 34px; text-align: right; flex: none; }
 /* long ArduPilot mode names (STABILIZE) shrink with an ellipsis instead of pushing the battery out */
 .vrow > .row { min-width: 0; }

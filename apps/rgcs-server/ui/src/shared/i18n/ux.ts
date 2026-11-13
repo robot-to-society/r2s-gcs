@@ -58,6 +58,8 @@ export const uxJa = {
   psPickLogo: 'ロゴを選択…',
   mSavedOffline: '保存時の機体 {name} は未接続',
   mReadFrom: '{name} から読込',
+  forgetVehicle: '一覧から外す',
+  forgetVehicleHint: '切断した機体を一覧と地図から外します。データが届けば戻ります',
 } as const
 
 export const uxEn: Record<keyof typeof uxJa, string> = {
@@ -118,4 +120,6 @@ export const uxEn: Record<keyof typeof uxJa, string> = {
   psPickLogo: 'Choose logo…',
   mSavedOffline: 'Saved for {name}, not connected',
   mReadFrom: 'Read from {name}',
+  forgetVehicle: 'Remove from list',
+  forgetVehicleHint: 'Removes the disconnected vehicle from the list and the map. It comes back when heard again',
 }

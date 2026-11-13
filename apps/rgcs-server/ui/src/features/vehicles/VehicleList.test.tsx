@@ -88,6 +88,17 @@ describe('VehicleList follow (double-click, memory: ops map)', () => {
     expect(onToggle).toHaveBeenCalledWith(1)
     expect(onSelect).not.toHaveBeenCalled()
   })
+
+  it('mac_ctrl_click_on_the_rail_toggles_once_without_a_menu', () => {
+    const onSelect = vi.fn()
+    const onToggle = vi.fn()
+    render(<VehicleList vehicles={[mk(1, 'A', 'AUTO')]} selected={null} aside="rail" dict={t('ja')} onSelect={onSelect} onToggle={onToggle} />)
+    const b = screen.getByRole('button', { name: 'A' })
+    expect(fireEvent.contextMenu(b, { ctrlKey: true, button: 0 })).toBe(false)
+    fireEvent.click(b, { ctrlKey: true })
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(onSelect).not.toHaveBeenCalled()
+  })
 })
 
 describe('VehicleList fleet row in monitor mode', () => {

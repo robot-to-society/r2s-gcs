@@ -58,4 +58,6 @@ export const uxKo: Record<keyof typeof uxJa, string> = {
   psPickLogo: '로고 선택…',
   mSavedOffline: '{name} 용으로 저장됨, 연결되지 않음',
   mReadFrom: '{name} 에서 읽기',
+  forgetVehicle: '목록에서 제거',
+  forgetVehicleHint: '연결이 끊긴 기체를 목록과 지도에서 제거합니다. 데이터가 다시 오면 돌아옵니다',
 }

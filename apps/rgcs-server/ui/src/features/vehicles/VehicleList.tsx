@@ -7,6 +7,7 @@ import { cmdLabel } from '../../shared/i18n'
 import { IconCollapse, IconMenu, IconPin, IconSortAlerts } from '../../shared/ui/icons'
 import { saveVehicleSort, sortVehicles, useVehicleSort } from './sort'
 import { matches } from './format'
+import { useModifierToggle } from './useModifierToggle'
 import { VehicleRow } from './VehicleRow'
 import type { Problem } from '../fleet/health'
 import { dotClass } from './format'
@@ -28,6 +29,7 @@ interface Props {
   /** Vehicles in the multi-selection (Ctrl/⌘+click). */
   readonly picked?: ReadonlySet<number>
   readonly onToggle?: (sysid: number) => void
+  readonly onForget?: (sysid: number) => void
   readonly problems?: ReadonlyMap<number, readonly Problem[]>
 }
 
@@ -46,7 +48,18 @@ function FleetRow({ dict, onFleet }: { dict: Dict; onFleet: (c: VehicleCommand) 
   )
 }
 
-export function VehicleList({ vehicles, selected, dict, onSelect, onFollow, following = null, aside = 'full', onToggleAside, onFleet, guarded, picked, onToggle, problems }: Props) {
+/** One vehicle in the collapsed list: icon + link dot; click / Ctrl+click as in the full row. */
+function RailButton({ v, on, guard, onSelect, onToggle }: { readonly v: VehicleState; readonly on: boolean; readonly guard: boolean; readonly onSelect: (sysid: number) => void; readonly onToggle?: (sysid: number) => void }) {
+  const pick = useModifierToggle(v.sysid, onSelect, onToggle)
+  return (
+    <button type="button" className={`btn-icon${on ? ' sel' : ''}${guard ? ' guard' : ''}`} title={v.name} aria-label={v.name} onClick={pick.onClick} onContextMenu={pick.onContextMenu}>
+      <KindIcon kind={v.kind} size={20} />
+      <span className={dotClass(v)} style={{ width: 7, height: 7 }} />
+    </button>
+  )
+}
+
+export function VehicleList({ vehicles, selected, dict, onSelect, onFollow, following = null, aside = 'full', onToggleAside, onFleet, guarded, picked, onToggle, problems, onForget }: Props) {
   const [query, setQuery] = useState('')
   const sort = useVehicleSort()
   const shown = sortVehicles(vehicles.filter((v) => matches(v, query, dict)), sort)
@@ -58,10 +71,7 @@ export function VehicleList({ vehicles, selected, dict, onSelect, onFollow, foll
             <IconMenu />
           </button>
           {vehicles.map((v) => (
-            <button key={v.sysid} type="button" className={`btn-icon${v.sysid === selected || picked?.has(v.sysid) ? ' sel' : ''}${guarded?.has(v.sysid) ? ' guard' : ''}`} title={v.name} aria-label={v.name} onClick={(e) => ((e.ctrlKey || e.metaKey) && onToggle ? onToggle(v.sysid) : onSelect(v.sysid))}>
-              <KindIcon kind={v.kind} size={20} />
-              <span className={dotClass(v)} style={{ width: 7, height: 7 }} />
-            </button>
+            <RailButton key={v.sysid} v={v} on={v.sysid === selected || (picked?.has(v.sysid) ?? false)} guard={guarded?.has(v.sysid) ?? false} onSelect={onSelect} onToggle={onToggle} />
           ))}
         </div>
       </aside>
@@ -94,7 +104,7 @@ export function VehicleList({ vehicles, selected, dict, onSelect, onFollow, foll
       <div className="vlist-body" role="listbox">
         {shown.length === 0 && <div className="empty">{dict.noVehicles}</div>}
         {shown.map((v) => (
-          <VehicleRow key={v.sysid} vehicle={v} selected={v.sysid === selected} dict={dict} onSelect={onSelect} onFollow={onFollow} following={following === v.sysid} guard={guarded?.has(v.sysid) ?? false} onToggle={onToggle} picked={picked?.has(v.sysid) ?? false} problems={problems?.get(v.sysid)} />
+          <VehicleRow key={v.sysid} vehicle={v} selected={v.sysid === selected} dict={dict} onSelect={onSelect} onFollow={onFollow} following={following === v.sysid} guard={guarded?.has(v.sysid) ?? false} onToggle={onToggle} picked={picked?.has(v.sysid) ?? false} problems={problems?.get(v.sysid)} onForget={onForget} />
         ))}
       </div>
     </aside>
