@@ -32,8 +32,8 @@ async fn main() -> anyhow::Result<()> {
     let config_path = std::env::var("RGCS_CONFIG").unwrap_or_else(|_| config::DEFAULT_PATH.into());
     let config = Config::load(Path::new(&config_path))?;
     let store = Store::open(&config.data_dir.join("rgcs.db")).await?;
-    // 運用モード chosen in the app settings wins over config.toml; one that cannot start
-    // (normal mode without mavlink_url) falls back to config.toml instead of a restart loop.
+    // 運用モード chosen in the app settings wins over config.toml. A normal-mode choice that
+    // cannot start (no mavlink_url) falls back to config.toml; a monitor choice fails closed.
     let stored_mode = store
         .app_setting(rgcs_store::app_settings::MONITOR_MODE)
         .await
@@ -42,6 +42,7 @@ async fn main() -> anyhow::Result<()> {
     let chosen = rgcs_server::server_mode::with_stored_mode(config.clone(), stored_mode.as_deref());
     let (config, link_plan) = match links::plan(&chosen) {
         Ok(plan) => (chosen, plan),
+        Err(e) if !rgcs_server::server_mode::may_fall_back(stored_mode.as_deref()) => return Err(e),
         Err(e) => {
             tracing::warn!(error = %e, "stored server mode cannot start; using config.toml");
             let plan = links::plan(&config)?;
@@ -158,12 +159,23 @@ async fn main() -> anyhow::Result<()> {
             }
         }
     };
-    axum::serve(
+    let serve = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown)
-    .await?;
+    .with_graceful_shutdown(shutdown);
+    // A restart must not wait on open browser sockets: give them a few seconds, then go on.
+    let restart_deadline = {
+        let restart = restart.clone();
+        async move {
+            restart.wait().await;
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        }
+    };
+    tokio::select! {
+        served = serve => served?,
+        _ = restart_deadline => tracing::warn!("connections still open after 5 s: restarting anyway"),
+    }
     // Ruling 18: every active ROI ends with speed 0 before the process exits.
     roi.shutdown_all().await;
     if restart.requested() {

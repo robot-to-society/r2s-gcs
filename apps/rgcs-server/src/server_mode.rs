@@ -53,6 +53,18 @@ pub async fn put(app: &AppState, op: &Operator, want: bool) -> Result<bool, Box<
         return Err(refuse(StatusCode::FORBIDDEN, "forbidden", "admin role required"));
     }
     if want == app.monitor_mode {
+        // keep the stored choice in step with the running mode
+        if let Err(e) = app
+            .store
+            .put_app_setting(MONITOR_MODE, if want { "true" } else { "false" })
+            .await
+        {
+            return Err(refuse(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                &e.to_string(),
+            ));
+        }
         return Ok(false);
     }
     if !want && !ServerModeSettings::of(app).can_normal {
@@ -92,12 +104,20 @@ pub async fn put(app: &AppState, op: &Operator, want: bool) -> Result<bool, Box<
     Ok(true)
 }
 
-/// Requests the restart after the answer had time to leave.
+/// Longest wait for a mission transfer that started after the change was accepted.
+const BUSY_WAIT: Duration = Duration::from_secs(60);
+
+/// Requests the restart after the answer had time to leave, and never in the middle of a
+/// mission transfer that started meanwhile (it waits up to [`BUSY_WAIT`] for it to end).
 pub fn restart_soon(app: &AppState) {
-    let restart = app.restart.clone();
+    let app = app.clone();
     tokio::spawn(async move {
         tokio::time::sleep(RESTART_DELAY).await;
-        restart.request();
+        let until = tokio::time::Instant::now() + BUSY_WAIT;
+        while app.missions.any_busy() && tokio::time::Instant::now() < until {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        app.restart.request();
     });
 }
 
@@ -133,6 +153,12 @@ impl RestartSignal {
         let mut rx = self.tx.subscribe();
         let _ = rx.wait_for(|on| *on).await;
     }
+}
+
+/// Whether a stored mode that cannot start may fall back to config.toml: only a normal-mode
+/// choice. A monitor choice fails closed (no start) rather than risk a transmitting mode.
+pub fn may_fall_back(stored: Option<&str>) -> bool {
+    stored == Some("false")
 }
 
 /// `config` with `[monitor] enabled` replaced by the stored choice (`"true"` / `"false"`);
@@ -174,6 +200,16 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_secs(1), r.wait())
             .await
             .unwrap();
+    }
+
+    #[test]
+    fn only_a_stored_normal_mode_may_fall_back_to_config_toml() {
+        assert!(may_fall_back(Some("false")));
+        assert!(
+            !may_fall_back(Some("true")),
+            "a monitor choice never falls back to a transmitting mode"
+        );
+        assert!(!may_fall_back(None));
     }
 
     #[test]

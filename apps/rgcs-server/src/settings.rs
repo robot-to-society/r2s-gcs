@@ -218,6 +218,14 @@ pub async fn put_app_settings(
     AuthUser(op): AuthUser,
     Json(body): Json<AppSettingsPut>,
 ) -> Response {
+    if body.server.is_some() && (body.map.is_some() || body.mavlink.is_some()) {
+        // the mode restarts the server: never half-apply it with other settings
+        return err(
+            StatusCode::BAD_REQUEST,
+            "server_mode_alone",
+            "change 運用モード on its own",
+        );
+    }
     let restarting = match body.server.and_then(|s| s.monitor_mode) {
         Some(want) => match crate::server_mode::put(&app, &op, want).await {
             Ok(changed) => changed,

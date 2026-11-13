@@ -129,3 +129,43 @@ async fn an_operator_cannot_change_the_mode() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert!(!state.restart.requested());
 }
+
+#[tokio::test]
+async fn the_mode_is_changed_alone_so_nothing_is_half_saved() {
+    let (_a, s) = spawn_app().await;
+    let (app, state) = with_url(s, "udpin:127.0.0.1:14551");
+    let cookie = login(&app).await;
+    let body = json!({ "server": { "monitor_mode": true }, "map": { "track_minutes": 5000 } });
+    let (status, resp, _) = call(
+        &app,
+        req(Method::PUT, "/api/settings/app", Some(&cookie), Some(body)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(error_code(&resp), "server_mode_alone");
+    assert_eq!(state.store.app_setting(MONITOR_MODE).await.unwrap(), None);
+    assert!(!state.restart.requested());
+}
+
+#[tokio::test]
+async fn saving_the_running_mode_records_it_without_a_restart() {
+    let (_a, s) = spawn_app().await;
+    let (app, state) = with_url(s, "udpin:127.0.0.1:14551");
+    let cookie = login(&app).await;
+    let (status, _, _) = call(
+        &app,
+        req(
+            Method::PUT,
+            "/api/settings/app",
+            Some(&cookie),
+            Some(put_mode(false)),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        state.store.app_setting(MONITOR_MODE).await.unwrap().as_deref(),
+        Some("false")
+    );
+    assert!(!state.restart.requested());
+}

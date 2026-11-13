@@ -245,8 +245,8 @@ echo "[dev] starting rgcs-server (config $CONFIG)"
   while :; do
     RGCS_CONFIG="$CONFIG" cargo run -q -p rgcs-server &
     child=$!
-    wait "$child"
-    code=$?
+    code=0
+    wait "$child" || code=$? # set -e would end the loop on the restart code itself
     [ "$code" = 75 ] || exit "$code"
     echo "[dev] rgcs-server restarting (server mode changed)"
   done
