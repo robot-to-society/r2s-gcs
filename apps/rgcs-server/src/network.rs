@@ -144,7 +144,8 @@ fn link_info(id: &str, url: &str, s: &LinkStatsSnapshot, i: &NetworkInputs) -> M
     }
 }
 
-/// Every system heard on the link; `vehicle` marks the ones the router tracks.
+/// Every system heard on the link; `vehicle` marks the ones the router tracks. A system the
+/// router does not track leaves the view once silent for as long as a forgotten vehicle.
 fn systems(s: &LinkStatsSnapshot, i: &NetworkInputs) -> Vec<NetSystem> {
     let mut by_sysid: BTreeMap<u8, Vec<NetComponent>> = BTreeMap::new();
     for c in &s.components {
@@ -156,6 +157,12 @@ fn systems(s: &LinkStatsSnapshot, i: &NetworkInputs) -> Vec<NetSystem> {
             sysid,
             vehicle: i.vehicles.iter().any(|(v, _)| v.sysid == sysid),
             components,
+        })
+        .filter(|s| {
+            s.vehicle
+                || s.components
+                    .iter()
+                    .any(|c| c.last_rx_age_ms < rgcs_mavlink::FORGET_DISARMED_AFTER_MS)
         })
         .collect()
 }
@@ -634,6 +641,31 @@ mod tests {
         let sys = &t.links[0].systems;
         assert!(!sys.iter().find(|s| s.sysid == 255).unwrap().vehicle);
         assert!(sys.iter().find(|s| s.sysid == 1).unwrap().vehicle);
+    }
+
+    #[test]
+    fn a_silent_system_that_is_not_a_vehicle_leaves_the_view_after_five_minutes() {
+        let mut i = monitor_inputs();
+        let gone = rgcs_mavlink::FORGET_DISARMED_AFTER_MS;
+        let mut f = forward_snapshot();
+        f.components.push(ComponentStats {
+            last_rx_age_ms: gone,
+            ..comp(99, 1, ComponentKind::Autopilot, 0.0)
+        });
+        f.components.push(ComponentStats {
+            last_rx_age_ms: gone - 1,
+            ..comp(98, 1, ComponentKind::Autopilot, 0.0)
+        });
+        // a tracked vehicle stays however long it has been silent (lost while armed)
+        f.components
+            .iter_mut()
+            .filter(|c| c.sysid == 1)
+            .for_each(|c| c.last_rx_age_ms = gone * 10);
+        i.forward = Some(f);
+        let ids: Vec<u8> = assemble(&i).links[0].systems.iter().map(|s| s.sysid).collect();
+        assert!(!ids.contains(&99));
+        assert!(ids.contains(&98));
+        assert!(ids.contains(&1));
     }
 
     #[test]

@@ -75,3 +75,24 @@ async fn monitor_mode_allows_removing_a_lost_vehicle_and_sends_nothing() {
     assert!(queued.try_recv().is_err());
     assert!(outgoing.try_recv().is_err());
 }
+
+#[tokio::test]
+async fn removing_a_vehicle_also_drops_it_from_the_link_statistics() {
+    use mavlink::dialects::ardupilotmega::{MavMessage, HEARTBEAT_DATA};
+    use mavlink::MavHeader;
+    let (app, state) = spawn_app().await;
+    seed_vehicle(&state, 1, false, true).await;
+    let hb = MavMessage::HEARTBEAT(HEARTBEAT_DATA::DEFAULT);
+    let header = MavHeader {
+        system_id: 1,
+        component_id: 1,
+        sequence: 0,
+    };
+    state.link_stats.record(&header, &hb, 0);
+    state.forward_stats.record(&header, &hb, 0);
+    let cookie = login(&app).await;
+    let (status, _, _) = call(&app, req(Method::DELETE, "/api/vehicles/1", Some(&cookie), None)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(state.link_stats.snapshot(0).components.is_empty());
+    assert!(state.forward_stats.snapshot(0).components.is_empty());
+}

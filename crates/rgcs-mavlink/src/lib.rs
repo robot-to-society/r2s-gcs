@@ -37,4 +37,6 @@ pub use mission_frame::MissionFrame;
 pub use mode::{LinkMode, LinkOptions};
 pub use port::{tap, MavPort, PayloadFrame, PortError, PAYLOAD_CAPACITY, PAYLOAD_IDS};
 pub use queue::{run_queue, Ack, Outcome, Outgoing, QueuedCommand};
-pub use router::{Clock, Router, RouterEvent, SystemTimeSample, GLOBAL_POSITION_INT_ID};
+pub use router::{
+    Clock, Router, RouterEvent, SystemTimeSample, FORGET_DISARMED_AFTER_MS, GLOBAL_POSITION_INT_ID,
+};

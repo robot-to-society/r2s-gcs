@@ -119,6 +119,8 @@ pub async fn forget_vehicle(
         }
     };
     if removed {
+        app.link_stats.forget_system(sysid);
+        app.forward_stats.forget_system(sysid);
         let _ = app.tx.send(ServerMessage::VehicleLost { sysid });
     }
     let audit = AuditInput {

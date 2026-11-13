@@ -284,6 +284,11 @@ impl LinkStats {
         comp.observe(header.sequence, bytes, now_ms);
     }
 
+    /// Drops every component of `sysid` (a vehicle an operator removed from the list).
+    pub fn forget_system(&self, sysid: u8) {
+        self.lock().comps.retain(|(s, _), _| *s != sysid);
+    }
+
     pub fn snapshot(&self, now_ms: u64) -> LinkStatsSnapshot {
         let inner = self.lock();
         let mut rows: Vec<_> = inner.comps.iter().map(|(k, c)| c.stats(*k, now_ms)).collect();
@@ -344,6 +349,37 @@ pub fn frame_bytes(header: &MavHeader, msg: &MavMessage) -> usize {
     let mut raw = MAVLinkV2MessageRaw::new();
     raw.serialize_message(*header, msg);
     raw.raw_bytes().len()
+}
+
+#[cfg(test)]
+mod forget_tests {
+    use super::*;
+    use mavlink::dialects::ardupilotmega::HEARTBEAT_DATA;
+
+    #[test]
+    fn forget_system_drops_every_component_of_that_sysid() {
+        let s = LinkStats::default();
+        let hb = MavMessage::HEARTBEAT(HEARTBEAT_DATA::DEFAULT);
+        for (sysid, compid) in [(1, 1), (1, 191), (2, 1)] {
+            s.record(
+                &MavHeader {
+                    system_id: sysid,
+                    component_id: compid,
+                    sequence: 0,
+                },
+                &hb,
+                0,
+            );
+        }
+        s.forget_system(1);
+        let left: Vec<(u8, u8)> = s
+            .snapshot(0)
+            .components
+            .iter()
+            .map(|c| (c.sysid, c.compid))
+            .collect();
+        assert_eq!(left, vec![(2, 1)]);
+    }
 }
 
 #[cfg(test)]
