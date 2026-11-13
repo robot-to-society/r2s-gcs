@@ -1,5 +1,6 @@
 // Re-exports of the ts-rs generated bindings (`cargo test -p rgcs-core` regenerates them).
 export type { AppSettings } from './generated/AppSettings'
+export type { ServerModeSettings } from './generated/ServerModeSettings'
 export type { Assignment } from './generated/Assignment'
 export type { AxisFunction } from './generated/AxisFunction'
 export type { AxisMapping } from './generated/AxisMapping'

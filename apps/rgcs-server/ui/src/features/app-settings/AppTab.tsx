@@ -2,6 +2,7 @@
 // 実験機能 / 外的要因データ cards and the
 // 観客用画面 card opening the links and logo sheet. Card grid after the prototype's app tab.
 import type { Operator, VehicleState } from '../../shared/api/types'
+import { useAppSettings } from '../../shared/api/settings'
 import type { Dict } from '../../shared/i18n'
 import { LangSwitch } from '../../shared/ui/LangSwitch'
 import { IconCloudSun, IconFlask } from '../../shared/ui/icons'
@@ -9,6 +10,7 @@ import { DisplayCard } from './DisplayCard'
 import { LaunchCard } from './LaunchCard'
 import { MapDisplayCard } from './MapDisplayCard'
 import { MavlinkCard } from './MavlinkCard'
+import { ServerModeCard } from './ServerModeCard'
 import { PilotForm } from './PilotForm'
 import { PluginsCard } from './PluginsCard'
 import { RegistryForm } from './RegistryForm'
@@ -26,6 +28,7 @@ interface Props {
 
 export function AppTab({ sysid, vehicle, me, dict, onOpenPresent, onOpenGuard, onOpenEnv }: Props) {
   const isAdmin = me.role === 'admin'
+  const settings = useAppSettings()
   return (
     <div className="maint-body lb-cards">
       <div className="surface">
@@ -40,6 +43,7 @@ export function AppTab({ sysid, vehicle, me, dict, onOpenPresent, onOpenGuard, o
       </div>
       <DisplayCard dict={dict} />
       <MapDisplayCard dict={dict} />
+      <ServerModeCard dict={dict} isAdmin={isAdmin} server={settings?.server ?? null} />
       <MavlinkCard dict={dict} isAdmin={isAdmin} />
       <PluginsCard dict={dict} isAdmin={isAdmin} />
       <LaunchCard testId="guard-card" icon={<IconFlask />} title={dict.guardCardTitle} note={dict.guardCardNote} dict={dict} onOpen={onOpenGuard} />

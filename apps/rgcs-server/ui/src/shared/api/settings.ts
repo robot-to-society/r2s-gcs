@@ -8,6 +8,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   map_attribution: '© OpenStreetMap contributors',
   map: { gimbal_ground_projection: false, track_minutes: 10 },
   mavlink: { gcs_sysid: 255 },
+  server: { monitor_mode: false, can_normal: true },
+  restarting: false,
   terrain_tiles: null,
   terrain_encoding: 'terrarium',
   basemaps: [{ id: 'map', label: '地図', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], attribution: '© OpenStreetMap contributors', max_zoom: 19, overlay: null }],
@@ -43,6 +45,20 @@ export async function saveMavlinkSettings(mavlink: MavlinkSettings): Promise<App
   const saved = await apiFetch<AppSettings>('/api/settings/app', { method: 'PUT', body: { mavlink } })
   cached = Promise.resolve(saved)
   return publish(saved)
+}
+
+/** `PUT /api/settings/app {server}` (admin): 運用モード; a change restarts the server. */
+export async function saveServerMode(monitorMode: boolean): Promise<void> {
+  await apiFetch<AppSettings>('/api/settings/app', { method: 'PUT', body: { server: { monitor_mode: monitorMode } } })
+}
+
+/** `GET /api/health` monitor flag; `null` while the server is down (restarting). */
+export async function healthMonitorMode(): Promise<boolean | null> {
+  try {
+    return (await apiFetch<{ monitor_mode: boolean }>('/api/health')).monitor_mode
+  } catch {
+    return null
+  }
 }
 
 function subscribe(l: () => void): () => void {

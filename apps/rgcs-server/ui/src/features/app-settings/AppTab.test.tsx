@@ -14,7 +14,7 @@ const registry: VehicleRegistry = {
   initial_flight_minutes: 0, inspection_template_id: null, endurance_minutes: null, total_flight_minutes: 0,
 }
 const template: InspectionTemplate = { id: 1, name: '様式2 標準', version: 1, items: [{ label: '機体全般', detail: 'x' }], updated_at: 0 }
-const settings = { lang: 'ja', map_tile_url: 'x', map_attribution: 'y', map: { gimbal_ground_projection: false, track_minutes: 10 }, basemaps: [], mavlink: { gcs_sysid: 255 } }
+const settings = { lang: 'ja', map_tile_url: 'x', map_attribution: 'y', map: { gimbal_ground_projection: false, track_minutes: 10 }, basemaps: [], mavlink: { gcs_sysid: 255 }, server: { monitor_mode: false, can_normal: true }, restarting: false }
 const ok = (data: unknown, status = 200) => new Response(JSON.stringify({ success: true, data }), { status, headers: { 'content-type': 'application/json' } })
 
 function setup(role: Operator['role'] = 'admin') {
@@ -146,6 +146,11 @@ describe('AppTab', () => {
     await waitFor(() => expect(calls.some((c) => String(c.init?.body).includes('track_minutes'))).toBe(true))
     const put = calls.find((c) => String(c.init?.body).includes('track_minutes'))
     expect(JSON.parse(String(put?.init?.body))).toEqual({ map: { track_minutes: 1440 } })
+  })
+  it('the_server_mode_card_shows_the_running_mode', async () => {
+    setup()
+    const card = await screen.findByTestId('server-mode-card')
+    await waitFor(() => expect(within(card).getByRole('radio', { name: '通常モード' })).toBeChecked())
   })
   it('mavlink_card_saves_the_sysid', async () => {
     const { calls } = setup()
