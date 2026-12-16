@@ -17,7 +17,7 @@
 #   scripts/dev.sh --docker ...  # SITL in Docker containers (scripts/sitl-docker.sh build once);
 #                             # no native ArduPilot build needed. Same ports, SYSIDs and homes.
 #   scripts/dev.sh --monitor ...  # monitor mode: never transmit, listen for Mission Planner's MAVLink
-#                             # forward on udp 0.0.0.0:14552; with --no-sitl the forward is the only link.
+#                             # forward on udp 0.0.0.0:14552 (FORWARD_LISTEN=host:port changes it); with --no-sitl the forward is the only link.
 #
 # Env overrides: SITL_DOCKER=1 (= --docker), ARDUPILOT_DIR, SITL_HOME (lat,lon,alt,yaw), SITL_SPEEDUP, SITL_COUNT, RGCS_PORT, UI_PORT,
 #   QUADPLANE_HOME (the QuadPlane's own home, lat,lon,alt,yaw).
@@ -62,6 +62,7 @@ PLANE=0
 ROVER=0
 DOCKER="${SITL_DOCKER:-0}"
 MONITOR=0
+FORWARD_LISTEN="${FORWARD_LISTEN:-0.0.0.0:14552}"
 ARGS=("$@")
 for ((i = 0; i < ${#ARGS[@]}; i++)); do
   arg="${ARGS[$i]}"
@@ -208,7 +209,7 @@ CONFIG="$DEV_DIR/config.toml"
     echo ''
     echo '[monitor]'
     echo 'enabled = true'
-    echo 'forward_listen = "0.0.0.0:14552"'
+    echo "forward_listen = \"$FORWARD_LISTEN\""
   fi
   # AI chat stays off in dev (no LLM calls). Keep [ai] last: TOML keys after it belong to it.
   echo ''
